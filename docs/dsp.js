@@ -183,3 +183,36 @@ export function encodeWav(buf) {
   }
   return ab;
 }
+
+// Make every buffer stereo (mono is duplicated).
+export function toStereo(buf) {
+  const ch = buf.channels;
+  return { sampleRate: buf.sampleRate, channels: [ch[0], ch[ch.length > 1 ? 1 : 0]] };
+}
+
+// Change the sample rate by resampling (keeps the same duration).
+export function convertRate(buf, newRate) {
+  if (buf.sampleRate === newRate) return buf;
+  const newLen = Math.round(length(buf) * (newRate / buf.sampleRate));
+  return { sampleRate: newRate, channels: buf.channels.map((c) => resampleChannel(c, newLen)) };
+}
+
+export function gain(buf, g) {
+  return { sampleRate: buf.sampleRate, channels: buf.channels.map((c) => c.map((v) => v * g)) };
+}
+
+// Add buffers together (all must share sample rate and channel count).
+export function mix(bufs) {
+  const len = Math.max(...bufs.map(length));
+  const numCh = bufs[0].channels.length;
+  const channels = [];
+  for (let ch = 0; ch < numCh; ch++) {
+    const out = new Float32Array(len);
+    for (const b of bufs) {
+      const d = b.channels[ch];
+      for (let i = 0; i < d.length; i++) out[i] += d[i];
+    }
+    channels.push(out);
+  }
+  return { sampleRate: bufs[0].sampleRate, channels };
+}
