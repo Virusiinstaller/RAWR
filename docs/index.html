@@ -19,7 +19,7 @@
     </div>
     <div class="grid">
       <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
-      <label>Song bars<input type="number" id="bars" value="56" min="1" max="224"></label>
+      <label>Song bars (total)<input type="number" id="bars" value="56" min="1" max="448"></label>
       <label>Bars in each sample<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
       <label>Seed<input type="number" id="seed" value="1"></label>
       <label>Tape stops per track<input type="number" id="tapestop" value="1" min="0" max="16" step="1"></label>
@@ -34,6 +34,15 @@
     <label>Structure<input type="text" id="master-structure" maxlength="7" autocapitalize="characters" spellcheck="false"></label>
     <p class="form" id="master-form"></p>
     <button class="ghost" id="master-rand">Randomise master</button>
+
+    <h3>Part lengths (bars)</h3>
+    <p class="count">Set how long each part lasts. They add up to the song bars.</p>
+    <div class="timeline" id="timeline" aria-hidden="true"></div>
+    <div class="partlens" id="partlens"></div>
+    <div class="row">
+      <button class="ghost" id="evenLengths">Even split</button>
+      <button class="ghost" id="randomLengths">Randomise lengths</button>
+    </div>
   </section>
 
   <div id="sections"></div>
