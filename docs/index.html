@@ -4,9 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAWR</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>RAWR</h1>
-<p>Random audio workstation. Page coming soon.</p>
+<main>
+  <h1>RAWR</h1>
+  <p class="sub">random audio workstation. drop in a short loop and it builds a song.</p>
+
+  <section>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="audio/*">
+      <span id="fileLabel">Choose an audio loop (wav, mp3…)</span>
+    </label>
+  </section>
+
+  <section class="grid">
+    <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
+    <label>Song bars<input type="number" id="bars" value="16" min="1" max="128"></label>
+    <label>Loop is how many bars?<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
+    <label>Seed<input type="number" id="seed" value="1"></label>
+  </section>
+
+  <section class="sliders">
+    <label>Stutter <output id="vStutter">0.15</output>
+      <input type="range" id="probStutter" min="0" max="1" step="0.01" value="0.15"></label>
+    <label>Reverse <output id="vReverse">0.10</output>
+      <input type="range" id="probReverse" min="0" max="1" step="0.01" value="0.1"></label>
+    <label>Pitch jump <output id="vPitch">0.05</output>
+      <input type="range" id="probPitch" min="0" max="1" step="0.01" value="0.05"></label>
+    <label class="check"><input type="checkbox" id="filterSweep" checked> Filter sweep</label>
+  </section>
+
+  <section class="buttons">
+    <button id="generate" disabled>Generate</button>
+    <button id="play" disabled>Play</button>
+    <button id="download" disabled>Download WAV</button>
+    <button id="randomSeed" class="ghost">Random seed</button>
+  </section>
+
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="app.js"></script>
 </body>
 </html>
