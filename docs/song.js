@@ -114,3 +114,20 @@ function stripNames(p) {
   const { name, sample, ...rest } = p;
   return rest;
 }
+
+// A random structure string such as "ABACDBE": 4 to 8 letters, new letters
+// are introduced in order (A, B, C...) and earlier ones sometimes return.
+export function randomStructure(rng = Math.random) {
+  const n = 4 + Math.floor(rng() * 5);
+  let used = 0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    if (used === 0 || rng() < 0.65) {
+      out += String.fromCharCode(65 + used);
+      used++;
+    } else {
+      out += String.fromCharCode(65 + Math.floor(rng() * used));
+    }
+  }
+  return out;
+}
