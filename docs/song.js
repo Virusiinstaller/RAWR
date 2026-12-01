@@ -9,6 +9,16 @@ export const defaults = {
   probStutter: 0.15, // each of these is a 0-1 chance per beat
   probReverse: 0.1,
   probPitch: 0.05,
+  probJump: 0,       // replace a beat with another beat from the loop
+  probSlow: 0,       // slow a beat down, tape style
+  probRereverb: 0,   // reversed reverb swell on a beat
+  sidechain: 0,      // 0-1, how much the level ducks on every beat
+  filterIn: 0,       // beats for the low-pass to open at the start of a part
+  filterOut: 0,      // beats for it to close at the end of a part
+  tapedeck: false,   // tape saturation
+  oneWordDelay: false, // echoes fill the gaps
+  reverb: 0,         // 0-1 reverb on the whole track
+  tapestop: 0,       // how many tape stops per track
   filterSweep: true, // low-pass opens up across the song
 };
 
@@ -37,6 +47,9 @@ export function renderBeats(loop, o, rng) {
     if (rng() < o.probStutter) s = dsp.stutter(s, rng() < 0.5 ? 4 : 8);
     if (rng() < o.probReverse) s = dsp.reverse(s);
     if (rng() < o.probPitch) s = dsp.pitch(s, rng() < 0.5 ? 12 : -12);
+    if (rng() < o.probJump) s = slices[Math.floor(rng() * loopBeats)];
+    if (rng() < o.probSlow) s = dsp.slowdown(s, rng() < 0.5 ? 1.5 : 2);
+    if (rng() < o.probRereverb) s = dsp.rereverb(s);
     pieces.push(dsp.declick(s));
   }
   return dsp.concat(pieces, sr, numCh);
@@ -60,7 +73,7 @@ export function generate(loop, opts) {
 //   samples: Map of file name -> { sampleRate, channels }
 // Each letter in a structure gets an equal share of the bars. A part named
 // "other" (or, failing that, the first part) is used for letters with no part.
-export function generateSong(cfg, samples) {
+export async function generateSong(cfg, samples, onProgress) {
   const o = { ...defaults, ...cfg };
   if (!Array.isArray(cfg.tracks) || cfg.tracks.length === 0) throw new Error("Config has no tracks.");
   if (samples.size === 0) throw new Error("Load at least one sample first.");
@@ -71,7 +84,12 @@ export function generateSong(cfg, samples) {
     return dsp.toStereo(dsp.convertRate(b, sr));
   };
 
-  const trackBufs = cfg.tracks.map((track, ti) => {
+  const trackBufs = [];
+  for (const [ti, track] of cfg.tracks.entries()) {
+    if (onProgress) {
+      onProgress(`Building ${track.name} (${ti + 1} of ${cfg.tracks.length})…`);
+      await new Promise((r) => setTimeout(r, 0)); // let the page redraw
+    }
     const letters = String(track.structure || "A").split("");
     const parts = track.parts || [];
     const byName = new Map(parts.map((p) => [p.name, p]));
@@ -100,13 +118,25 @@ export function generateSong(cfg, samples) {
       const p = byName.get(letter) || fallback;
       const sampleName = p.sample || fileFor.get(letter) || track.sample;
       if (!sampleName) throw new Error(`Track "${track.name}" has no sample for part "${letter}".`);
-      pieces.push(renderBeats(lookup(sampleName), { ...o, ...(track.settings || {}), ...stripNames(p), bars }, rng));
+      const po = { ...o, ...(track.settings || {}), ...stripNames(p), bars };
+      let piece = renderBeats(lookup(sampleName), po, rng);
+      // part effects, in the order of sampswap.go
+      if (po.sidechain > 0) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
+      if (po.filterIn > 0 || po.filterOut > 0) piece = dsp.filterInOut(piece, po.tempo, po.filterIn, po.filterOut);
+      if (po.tapedeck) piece = dsp.tapedeck(piece);
+      pieces.push(piece);
     });
     let buf = dsp.concat(pieces, sr, 2);
+    // track effects, in the order of song.go (then reverb)
+    const to = { ...o, ...(track.settings || {}) };
+    if (to.oneWordDelay) buf = dsp.oneWordDelay(buf, o.tempo);
+    if (to.tapestop > 0) buf = dsp.tapestop(buf, o.tempo, rng, to.tapestop);
+    if (to.reverb > 0) buf = dsp.reverb(buf, to.reverb);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
-    return dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20));
-  });
+    trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
+  }
 
+  if (onProgress) onProgress("Mixing…");
   return dsp.normalize(dsp.mix(trackBufs));
 }
 

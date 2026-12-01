@@ -63,3 +63,7 @@ input:disabled { opacity: 0.6; }
 details { margin-top: 0; }
 .note { margin: 0 0 10px; padding: 8px 10px; background: #1f1f1f; border-radius: 8px; font-size: 0.85rem; color: #ccc; line-height: 1.4; }
 .note code { color: #e8505b; }
+details.fx { margin: 12px 0 0; background: #1f1f1f; }
+details.fx label { margin: 8px 0 0; }
+details.fx input[type=range] { margin: 4px 0 6px; }
+details.fx output { float: right; color: #888; }

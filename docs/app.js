@@ -7,18 +7,35 @@ import { describe, randomStructure } from "./structures.js";
 // odds are the example's own values for each track.
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, structure: "ABCDEFG", gain: 0,
-    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02 } },
+    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, tapedeck: true } },
   { id: "chords", label: "Chords",  folder: 1, structure: "AACDEFG", gain: -2.5, linked: false,
-    settings: { probStutter: 0.2, probReverse: 0, probPitch: 0 } },
+    settings: { probStutter: 0.2 } },
   { id: "melody", label: "Melody",  folder: 2, structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.1, probReverse: 0, probPitch: 0 } },
+    settings: { probStutter: 0.1, oneWordDelay: true } },
   { id: "strings", label: "Strings", folder: 3, structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.1, probReverse: 0.01, probPitch: 0 } },
+    settings: { probStutter: 0.1, probReverse: 0.01, probJump: 0.001, probRereverb: 0.05, oneWordDelay: true } },
   // Vocals and FX are not in schollz's example config: extra RAWR sections.
   { id: "vocals", label: "Vocals", folder: 4, structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.08, probReverse: 0.02, probPitch: 0 } },
+    settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, oneWordDelay: true, reverb: 0.15 } },
   { id: "fx", label: "FX", folder: 5, structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03 } },
+    settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03, probRereverb: 0.05, reverb: 0.25 } },
+];
+
+// The effects each section can use. Sliders are 0 to 1: the chance per beat,
+// or how much for sidechain and reverb. The first six names come from schollz/raw.
+const EFFECTS = [
+  { key: "probStutter",  label: "Stutter" },
+  { key: "probReverse",  label: "Reverse" },
+  { key: "probPitch",    label: "Pitch jump" },
+  { key: "probJump",     label: "Jump (swap a beat)" },
+  { key: "probSlow",     label: "Slow down" },
+  { key: "probRereverb", label: "Reverse reverb" },
+  { key: "sidechain",    label: "Sidechain pump" },
+  { key: "reverb",       label: "Reverb" },
+];
+const SWITCHES = [
+  { key: "tapedeck",     label: "Tape saturation" },
+  { key: "oneWordDelay", label: "Echo in the gaps" },
 ];
 
 // Every section follows the master structure unless it is unlinked. Chords start
@@ -70,7 +87,11 @@ for (const s of SECTIONS) {
     <div class="row">
       <button class="ghost link" id="link-${s.id}" aria-pressed="true">Linked to master</button>
       <button class="ghost" id="rand-${s.id}">Randomise</button>
-    </div>`;
+    </div>
+    <details class="fx">
+      <summary>Effects</summary>
+      <div id="fx-${s.id}"></div>
+    </details>`;
   $("sections").appendChild(el);
   $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
   $(`structure-${s.id}`).addEventListener("input", (e) => {
@@ -78,10 +99,36 @@ for (const s of SECTIONS) {
     refresh(s);
   });
   $(`link-${s.id}`).addEventListener("click", () => setLinked(s, !s.linked));
+  buildEffects(s);
   $(`rand-${s.id}`).addEventListener("click", () => {
     $(`structure-${s.id}`).value = randomStructure();
     refresh(s);
   });
+}
+
+// Effect sliders and switches for one section. They write into s.settings.
+function buildEffects(s) {
+  const box = $(`fx-${s.id}`);
+  for (const fx of EFFECTS) {
+    const label = document.createElement("label");
+    const val = s.settings[fx.key] || 0;
+    label.innerHTML = `${fx.label} <output>${val.toFixed(2)}</output>
+      <input type="range" min="0" max="1" step="0.01" value="${val}">`;
+    const range = label.querySelector("input");
+    const out = label.querySelector("output");
+    range.addEventListener("input", () => {
+      s.settings[fx.key] = Number(range.value);
+      out.textContent = Number(range.value).toFixed(2);
+    });
+    box.appendChild(label);
+  }
+  for (const sw of SWITCHES) {
+    const label = document.createElement("label");
+    label.className = "check";
+    label.innerHTML = `<input type="checkbox" ${s.settings[sw.key] ? "checked" : ""}> ${sw.label}`;
+    label.querySelector("input").addEventListener("change", (e) => { s.settings[sw.key] = e.target.checked; });
+    box.appendChild(label);
+  }
 }
 
 // Link or unlink a section from the master structure.
@@ -181,6 +228,7 @@ function buildConfig() {
     bars: Number($("bars").value),
     loopBars: Number($("loopBars").value),
     seed: Number($("seed").value),
+    tapestop: Number($("tapestop").value) || 0,
     tracks,
   };
 }
@@ -193,10 +241,10 @@ function stop() {
 $("generate").addEventListener("click", () => {
   stop();
   status("Generating…");
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
       const t0 = performance.now();
-      song = generateSong(buildConfig(), samples);
+      song = await generateSong(buildConfig(), samples, status);
       $("play").disabled = false;
       $("download").disabled = false;
       const secs = song.channels[0].length / song.sampleRate;
