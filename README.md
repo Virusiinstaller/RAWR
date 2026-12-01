@@ -9,11 +9,38 @@
 ## how it works
 
 1. Add loops to the six sections: **Drums**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Vocals and FX are new in RAWR.
-2. Each section has a *structure* string, such as `ABCDEFG` (chords use `AACDEFG`). The song's bars are shared equally between the letters, and each different letter picks its own random sample from the section's pool. The same letter always reuses the same sample. A section with the structure `ABCDEFG` wants 7 samples; `AACDEFG` wants 6. Fewer is fine, samples just repeat.
+2. Each section has a *structure* string, such as `ABCDEFG` (chords use `AACDEFG`), which can be linked to a master structure (see [song structures](#song-structures)). The song's bars are shared equally between the letters, and each different letter picks its own random sample from the section's pool. The same letter always reuses the same sample. A section with the structure `ABCDEFG` wants 7 samples; `AACDEFG` wants 6. Fewer is fine, samples just repeat.
 3. Set the tempo, song length, sample length (in bars) and a seed. The same seed gives the same song.
 4. Press **Generate**, then **Play** or **Download WAV**.
 
 While building, each beat of each loop can randomly be stuttered, reversed or pitch-jumped, using the odds from the original example config. Each section has its own gain, and the sections are mixed and normalised.
+
+## song structures
+
+Every section has a structure string, and the **master structure** at the top can drive all of them:
+
+- **Link to master:** each section has a button that links it to the master structure (its own field then follows the master). Unlink it to type a different structure for just that section. Chords start unlinked with schollz's own `AACDEFG` from `config-example.toml`; the other sections start linked.
+- **Randomise:** the master has a Randomise button, and so does each unlinked section. About 85% of the time it picks one of the known seven-part forms below (more common forms come up more often), and about 15% of the time it makes up a new one. The page shows the name of the form when it recognises it.
+
+| structure | form |
+|---|---|
+| `ABABCBB` | verse, chorus, verse, chorus, bridge, chorus, extra chorus |
+| `ABCBCDC` | intro, verse, chorus, verse, chorus, bridge, chorus |
+| `ABCDBCD` | intro, verse, pre-chorus, chorus, verse, pre-chorus, chorus |
+| `ABABABB` | three verse and chorus pairs, with a repeated last chorus |
+| `AABAABA` | 32-bar AABA form, doubled |
+| `ABACADA` | hip-hop hook and verses |
+| `ABACABC` | extended club mix |
+| `ABABCBC` | breakdown focus (electronic) |
+| `ABCBCBC` | intro, then breakdown and drop three times |
+| `ABACABA` | rondo |
+| `ABCDCBA` | arch form |
+| `ABCDEFG` | through-composed (no part repeats) |
+| `AAAAAAA` | strophic (the same music every time) |
+
+The letters just mean "same part" or "different part". In RAWR each different letter picks its own sample from the section's pool. The list is in `docs/structures.js`.
+
+Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/wiki/Song_structure), [Wikipedia: Musical form](https://en.wikipedia.org/wiki/Musical_form), [Wikipedia: Through-composed music](https://en.wikipedia.org/wiki/Through-composed_music), [Ableton: Common Forms](https://makingmusic.ableton.com/common-forms-1-elements-of-song-form), [MasterClass: common song structures](https://www.masterclass.com/articles/songwriting-101-learn-common-song-structures), [Music Gateway: song structures](https://www.musicgateway.com/blog/how-to/the-complete-guide-to-song-structures), [Musical-U: song forms](https://www.musical-u.com/learn/anatomy-of-a-song-the-three-most-common-song-forms/), [Backstage: song structures](https://www.backstage.com/magazine/article/song-structures-explained-79605/), [TrueFire: song structures](https://blog.truefire.com/?p=19547), [Unison: EDM song structure](https://unison.audio/edm-song-structure/), [Mixed In Key: arranging a dance track](https://mixedinkey.com/captain-plugins/wiki/how-to-arrange-a-dance-music-track/) and [MusicRadar: loop to track](https://www.musicradar.com/tutorials/music-production-tutorials/how-to-make-a-loop-into-a-fully-fledged-track). I trimmed or adapted some of these to fit seven parts.
 
 ## how it differs from raw
 
@@ -22,6 +49,7 @@ While building, each beat of each loop can randomly be stuttered, reversed or pi
 | runs | command line, Go | in the browser, JavaScript |
 | audio engine | sox and SuperCollider | Web Audio and plain JavaScript |
 | config | TOML file | page controls |
+| structure | typed by hand in the config | typed, linked to a master, or randomised from known forms |
 | effects | stutter, reverse, pitch, jump, reverb, tape stop and more | stutter, reverse, pitch jump (more to come) |
 
 Still to do: reverb, tape stop, delay, jump and the other effects from the original.

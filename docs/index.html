@@ -11,6 +11,14 @@
   <h1>RAWR</h1>
   <p class="sub">random audio workstation rewind. fill each section with loops and it builds a song. a web version of <a href="https://github.com/schollz/raw">raw</a> by schollz.</p>
 
+  <section class="card master">
+    <h2>Master structure</h2>
+    <p class="count">Sections linked to the master follow it. Unlink a section to give it its own.</p>
+    <label>Structure<input type="text" id="master-structure" maxlength="26" autocapitalize="characters" spellcheck="false"></label>
+    <p class="form" id="master-form"></p>
+    <button class="ghost" id="master-rand">Randomise master</button>
+  </section>
+
   <div id="sections"></div>
 
   <details open>
