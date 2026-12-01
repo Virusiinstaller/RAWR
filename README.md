@@ -42,6 +42,15 @@ A structure has up to 7 parts, written with the letters A to G (A is part 1, G i
 
 Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/wiki/Song_structure), [Wikipedia: Musical form](https://en.wikipedia.org/wiki/Musical_form), [Wikipedia: Through-composed music](https://en.wikipedia.org/wiki/Through-composed_music), [Ableton: Common Forms](https://makingmusic.ableton.com/common-forms-1-elements-of-song-form), [MasterClass: common song structures](https://www.masterclass.com/articles/songwriting-101-learn-common-song-structures), [Music Gateway: song structures](https://www.musicgateway.com/blog/how-to/the-complete-guide-to-song-structures), [Musical-U: song forms](https://www.musical-u.com/learn/anatomy-of-a-song-the-three-most-common-song-forms/), [Backstage: song structures](https://www.backstage.com/magazine/article/song-structures-explained-79605/), [TrueFire: song structures](https://blog.truefire.com/?p=19547), [Unison: EDM song structure](https://unison.audio/edm-song-structure/), [Mixed In Key: arranging a dance track](https://mixedinkey.com/captain-plugins/wiki/how-to-arrange-a-dance-music-track/) and [MusicRadar: loop to track](https://www.musicradar.com/tutorials/music-production-tutorials/how-to-make-a-loop-into-a-fully-fledged-track). I trimmed or adapted some of these to fit seven parts.
 
+## part lengths
+
+In schollz's original, the song's bars are shared equally between the letters of a structure, so every part is the same length. RAWR lets you set the length of each part:
+
+- The **Part lengths (bars)** row under the master structure has one number for each part (for example `1·A 8`, `2·B 16`, `3·A 8`). A strip above it shows the parts side by side.
+- The lengths add up to the song's bars, and the song length estimate follows. Typing a new total in **Song bars** splits it evenly again.
+- **Even split** resets the parts to equal lengths, and **Randomise lengths** picks a mix of short and long parts that adds up to about the same number of bars.
+- Every section whose structure has the same number of parts as the master uses these lengths, so the sections stay in time. A section with a different number of parts splits the total bars equally, as in the original.
+
 ## effects
 
 Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Vocals and FX are my own guesses.

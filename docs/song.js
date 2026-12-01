@@ -64,14 +64,14 @@ export function generate(loop, opts) {
 }
 
 // Full song from a config, like song.go's Generate.
-//   cfg: { tempo, bars, seed, <default part settings>, tracks: [...] }
+//   cfg: { tempo, bars, seed, partBars, <default part settings>, tracks: [...] }
 //   track: { name, structure: "AAB", gain (dB), filterSweep,
 //            pool: ["a.wav", "b.wav"]   // samples to pick from, one per letter
 //            settings: { probStutter, ... }   // applies to every part
 //            sample: "a.wav"                  // or one fixed sample
 //            parts: [{ name: "A", sample: "kick.wav", loopBars, probStutter, ... }] }
 //   samples: Map of file name -> { sampleRate, channels }
-// Each letter in a structure gets an equal share of the bars. A part named
+// Each part gets partBars[i] bars if given (and the count matches), else an equal share of the bars. A part named
 // "other" (or, failing that, the first part) is used for letters with no part.
 export async function generateSong(cfg, samples, onProgress) {
   const o = { ...defaults, ...cfg };
@@ -83,6 +83,12 @@ export async function generateSong(cfg, samples, onProgress) {
     if (!b) throw new Error(`Sample "${name}" is not loaded.`);
     return dsp.toStereo(dsp.convertRate(b, sr));
   };
+
+  // partBars: bars for each part (position) of the structure, e.g. [8, 16, 8, ...]
+  const partBars = Array.isArray(cfg.partBars) && cfg.partBars.length
+    ? cfg.partBars.map((n) => Math.max(1, Math.round(n)))
+    : null;
+  const total = partBars ? partBars.reduce((a, b) => a + b, 0) : o.bars;
 
   const trackBufs = [];
   for (const [ti, track] of cfg.tracks.entries()) {
@@ -111,9 +117,11 @@ export async function generateSong(cfg, samples, onProgress) {
 
     const pieces = [];
     letters.forEach((letter, j) => {
-      const start = Math.round((o.bars * j) / letters.length);
-      const next = j < letters.length - 1 ? Math.round((o.bars * (j + 1)) / letters.length) : o.bars;
-      const bars = next - start;
+      // Each part has its own length when cfg.partBars fits this structure;
+      // otherwise the bars are shared equally, as in schollz's song.go.
+      const start = Math.round((total * j) / letters.length);
+      const next = j < letters.length - 1 ? Math.round((total * (j + 1)) / letters.length) : total;
+      const bars = partBars && partBars.length === letters.length ? partBars[j] : next - start;
       if (bars <= 0) return;
       const p = byName.get(letter) || fallback;
       const sampleName = p.sample || fileFor.get(letter) || track.sample;

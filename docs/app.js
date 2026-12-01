@@ -133,6 +133,117 @@ function buildEffects(s) {
   }
 }
 
+// ---- part lengths ----
+// One length (in bars) for each part of the master structure. Their sum is the
+// song's bar count, and typing in "Song bars" splits that total evenly.
+const MIN_PART = 1, MAX_PART = 64;
+let partLengths = [];
+
+function evenSplit(total, n) {
+  const out = [];
+  for (let j = 0; j < n; j++) out.push(Math.round((total * (j + 1)) / n) - Math.round((total * j) / n));
+  return out.map((v) => Math.max(MIN_PART, v));
+}
+const sumBars = () => partLengths.reduce((a, b) => a + b, 0);
+
+// Keep the lengths in step with the number of parts in the master structure.
+function syncPartLengths() {
+  const n = clean($("master-structure").value).length;
+  if (n !== partLengths.length) {
+    if (!partLengths.length) partLengths = evenSplit(Number($("bars").value) || 56, n);
+    else if (n < partLengths.length) partLengths = partLengths.slice(0, n);
+    else {
+      const avg = Math.max(MIN_PART, Math.round(sumBars() / partLengths.length));
+      while (partLengths.length < n) partLengths.push(avg);
+    }
+    $("bars").value = sumBars();
+    updateLength();
+  }
+  renderPartLengths();
+}
+
+function renderPartLengths() {
+  const letters = clean($("master-structure").value).split("");
+  const box = $("partlens");
+  box.innerHTML = "";
+  partLengths.forEach((bars, i) => {
+    const label = document.createElement("label");
+    label.innerHTML = `<span>${i + 1}·${letters[i] || ""}</span>
+      <input type="number" inputmode="numeric" min="${MIN_PART}" max="${MAX_PART}" step="1" value="${bars}" aria-label="Part ${i + 1} (${letters[i] || ""}) bars">`;
+    label.querySelector("input").addEventListener("input", (e) => {
+      const v = Math.round(Number(e.target.value));
+      if (!(v >= MIN_PART)) return; // wait for a real number
+      partLengths[i] = Math.min(MAX_PART, v);
+      $("bars").value = sumBars();
+      updateLength();
+      renderTimeline();
+    });
+    // tidy the typed number when finished, without rebuilding the inputs
+    label.querySelector("input").addEventListener("change", (e) => { e.target.value = partLengths[i]; });
+    box.appendChild(label);
+  });
+  renderTimeline();
+}
+
+// A strip showing the parts side by side, widths in proportion to their bars.
+function renderTimeline() {
+  const letters = clean($("master-structure").value).split("");
+  const el = $("timeline");
+  el.innerHTML = "";
+  partLengths.forEach((bars, i) => {
+    const seg = document.createElement("span");
+    seg.style.flexGrow = bars;
+    seg.style.background = `hsl(${((letters[i] || "A").charCodeAt(0) - 65) * 47 % 360} 45% 38%)`;
+    seg.textContent = letters[i] || "";
+    el.appendChild(seg);
+  });
+}
+
+// Random lengths: mostly 4, 8 and 16 bars, scaled to about the current total.
+const LENGTH_CHOICES = [[4, 3], [8, 6], [12, 1], [16, 4], [24, 1], [32, 1]];
+function randomLengths(n, total) {
+  const weightSum = LENGTH_CHOICES.reduce((a, [, w]) => a + w, 0);
+  const pick = () => {
+    let r = Math.random() * weightSum;
+    for (const [len, w] of LENGTH_CHOICES) { if ((r -= w) < 0) return len; }
+    return 8;
+  };
+  let lens = Array.from({ length: n }, pick);
+  // scale to roughly the wanted total, in steps of 2 bars (at least 2)
+  const target = Math.max(2 * n, Math.round(total / 2) * 2);
+  const scale = target / lens.reduce((a, b) => a + b, 0);
+  lens = lens.map((v) => Math.max(2, Math.round((v * scale) / 2) * 2));
+  // nudge random parts until the total is exact
+  let diff = target - lens.reduce((a, b) => a + b, 0);
+  for (let guard = 0; diff !== 0 && guard < 1000; guard++) {
+    const i = Math.floor(Math.random() * n);
+    const step = diff > 0 ? 2 : -2;
+    if (lens[i] + step >= 2 && lens[i] + step <= MAX_PART) { lens[i] += step; diff -= step; }
+  }
+  return lens;
+}
+
+$("bars").addEventListener("input", () => {
+  const total = Math.round(Number($("bars").value));
+  if (!(total >= 1) || !partLengths.length) return;
+  partLengths = evenSplit(total, partLengths.length);
+  renderPartLengths();
+});
+$("evenLengths").addEventListener("click", () => {
+  if (!partLengths.length) return;
+  partLengths = evenSplit(Math.max(partLengths.length, sumBars()), partLengths.length);
+  $("bars").value = sumBars();
+  updateLength();
+  renderPartLengths();
+});
+$("randomLengths").addEventListener("click", () => {
+  if (!partLengths.length) return;
+  partLengths = randomLengths(partLengths.length, sumBars());
+  $("bars").value = sumBars();
+  updateLength();
+  renderPartLengths();
+});
+
 // Link or unlink a section from the master structure.
 function setLinked(s, linked) {
   s.linked = linked;
@@ -153,6 +264,7 @@ $("master-rand").addEventListener("click", () => {
 function refreshAll() {
   const m = clean($("master-structure").value);
   $("master-form").textContent = formName(m);
+  syncPartLengths();
   for (const s of SECTIONS) refresh(s);
 }
 for (const s of SECTIONS) refresh(s);
@@ -227,7 +339,8 @@ function buildConfig() {
   }));
   return {
     tempo: Number($("tempo").value),
-    bars: Number($("bars").value),
+    bars: partLengths.length ? sumBars() : Number($("bars").value),
+    partBars: partLengths.slice(),
     loopBars: Number($("loopBars").value),
     seed: Number($("seed").value),
     tapestop: Number($("tapestop").value) || 0,
