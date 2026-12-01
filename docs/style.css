@@ -67,3 +67,7 @@ details.fx { margin: 12px 0 0; background: #1f1f1f; }
 details.fx label { margin: 8px 0 0; }
 details.fx input[type=range] { margin: 4px 0 6px; }
 details.fx output { float: right; color: #888; }
+.stems { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.stems button { flex: 1 1 140px; }
+#stems button#download-zip { width: 100%; }
+[hidden] { display: none !important; }

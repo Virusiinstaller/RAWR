@@ -141,6 +141,13 @@ export function filterSweep(buf, fStart, fEnd) {
   return out;
 }
 
+// The gain that would bring the loudest sample to `peak`.
+export function normalizeGain(buf, peak = 0.9) {
+  let max = 0;
+  for (const c of buf.channels) for (let i = 0; i < c.length; i++) max = Math.max(max, Math.abs(c[i]));
+  return max === 0 ? 1 : peak / max;
+}
+
 export function normalize(buf, peak = 0.9) {
   let max = 0;
   for (const c of buf.channels) for (let i = 0; i < c.length; i++) max = Math.max(max, Math.abs(c[i]));
