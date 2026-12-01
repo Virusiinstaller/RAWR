@@ -25,7 +25,8 @@ const SECTIONS = [
 // unlinked with schollz's own AACDEFG from config-example.toml.
 for (const s of SECTIONS) if (s.linked === undefined) s.linked = true;
 const MASTER_DEFAULT = "ABCDEFG";
-const clean = (v) => String(v).toUpperCase().replace(/[^A-Z]/g, "");
+// A structure is up to 7 parts, lettered A to G.
+const clean = (v) => String(v).toUpperCase().replace(/[^A-G]/g, "").slice(0, 7);
 
 const $ = (id) => document.getElementById(id);
 const samples = new Map();           // "section/file name" -> { sampleRate, channels }
@@ -62,7 +63,7 @@ for (const s of SECTIONS) {
       <span>+ Add ${s.label.toLowerCase()} samples</span>
     </label>
     <div class="grid">
-      <label>Structure<input type="text" id="structure-${s.id}" value="${s.structure}" maxlength="26" autocapitalize="characters" spellcheck="false"></label>
+      <label>Structure<input type="text" id="structure-${s.id}" value="${s.structure}" maxlength="7" autocapitalize="characters" spellcheck="false"></label>
       <label>Gain (dB)<input type="number" id="gain-${s.id}" value="${s.gain}" step="0.5"></label>
     </div>
     <p class="form" id="form-${s.id}"></p>
@@ -72,7 +73,10 @@ for (const s of SECTIONS) {
     </div>`;
   $("sections").appendChild(el);
   $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
-  $(`structure-${s.id}`).addEventListener("input", () => refresh(s));
+  $(`structure-${s.id}`).addEventListener("input", (e) => {
+    e.target.value = clean(e.target.value);
+    refresh(s);
+  });
   $(`link-${s.id}`).addEventListener("click", () => setLinked(s, !s.linked));
   $(`rand-${s.id}`).addEventListener("click", () => {
     $(`structure-${s.id}`).value = randomStructure();
@@ -89,7 +93,10 @@ function setLinked(s, linked) {
 
 // ---- master structure ----
 $("master-structure").value = MASTER_DEFAULT;
-$("master-structure").addEventListener("input", refreshAll);
+$("master-structure").addEventListener("input", () => {
+  $("master-structure").value = clean($("master-structure").value);
+  refreshAll();
+});
 $("master-rand").addEventListener("click", () => {
   $("master-structure").value = randomStructure();
   refreshAll();
