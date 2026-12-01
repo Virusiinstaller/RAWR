@@ -1,5 +1,6 @@
 import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
+import { describe, randomStructure } from "./structures.js";
 
 // The first four sections mirror config-example.toml in schollz/raw: one pool of
 // samples per track (folders 0-3), a structure string, and a gain. The effect
@@ -7,7 +8,7 @@ import { encodeWav } from "./dsp.js";
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, structure: "ABCDEFG", gain: 0,
     settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02 } },
-  { id: "chords", label: "Chords",  folder: 1, structure: "AACDEFG", gain: -2.5,
+  { id: "chords", label: "Chords",  folder: 1, structure: "AACDEFG", gain: -2.5, linked: false,
     settings: { probStutter: 0.2, probReverse: 0, probPitch: 0 } },
   { id: "melody", label: "Melody",  folder: 2, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, probReverse: 0, probPitch: 0 } },
@@ -19,6 +20,12 @@ const SECTIONS = [
   { id: "fx", label: "FX", folder: 5, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03 } },
 ];
+
+// Every section follows the master structure unless it is unlinked. Chords start
+// unlinked with schollz's own AACDEFG from config-example.toml.
+for (const s of SECTIONS) if (s.linked === undefined) s.linked = true;
+const MASTER_DEFAULT = "ABCDEFG";
+const clean = (v) => String(v).toUpperCase().replace(/[^A-Z]/g, "");
 
 const $ = (id) => document.getElementById(id);
 const samples = new Map();           // "section/file name" -> { sampleRate, channels }
@@ -33,6 +40,14 @@ function getCtx() {
   return ctx;
 }
 const neededCount = (structure) => new Set(structure.split("")).size;
+
+// The structure a section really uses: the master's, or its own when unlinked.
+function structureOf(s) {
+  return clean(s.linked ? $("master-structure").value : $(`structure-${s.id}`).value);
+}
+function formName(pattern) {
+  return pattern ? (describe(pattern) || "Custom structure") : "";
+}
 
 // ---- build the section cards ----
 for (const s of SECTIONS) {
@@ -49,15 +64,55 @@ for (const s of SECTIONS) {
     <div class="grid">
       <label>Structure<input type="text" id="structure-${s.id}" value="${s.structure}" maxlength="26" autocapitalize="characters" spellcheck="false"></label>
       <label>Gain (dB)<input type="number" id="gain-${s.id}" value="${s.gain}" step="0.5"></label>
+    </div>
+    <p class="form" id="form-${s.id}"></p>
+    <div class="row">
+      <button class="ghost link" id="link-${s.id}" aria-pressed="true">Linked to master</button>
+      <button class="ghost" id="rand-${s.id}">Randomise</button>
     </div>`;
   $("sections").appendChild(el);
   $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
   $(`structure-${s.id}`).addEventListener("input", () => refresh(s));
+  $(`link-${s.id}`).addEventListener("click", () => setLinked(s, !s.linked));
+  $(`rand-${s.id}`).addEventListener("click", () => {
+    $(`structure-${s.id}`).value = randomStructure();
+    refresh(s);
+  });
+}
+
+// Link or unlink a section from the master structure.
+function setLinked(s, linked) {
+  s.linked = linked;
+  if (linked) $(`structure-${s.id}`).value = clean($("master-structure").value);
   refresh(s);
 }
 
+// ---- master structure ----
+$("master-structure").value = MASTER_DEFAULT;
+$("master-structure").addEventListener("input", refreshAll);
+$("master-rand").addEventListener("click", () => {
+  $("master-structure").value = randomStructure();
+  refreshAll();
+});
+function refreshAll() {
+  const m = clean($("master-structure").value);
+  $("master-form").textContent = formName(m);
+  for (const s of SECTIONS) refresh(s);
+}
+for (const s of SECTIONS) refresh(s);
+refreshAll();
+
 function refresh(s) {
-  const structure = $(`structure-${s.id}`).value.toUpperCase().replace(/[^A-Z]/g, "");
+  const input = $(`structure-${s.id}`);
+  if (s.linked) input.value = clean($("master-structure").value);
+  input.disabled = s.linked;
+  $(`rand-${s.id}`).disabled = s.linked;
+  const linkBtn = $(`link-${s.id}`);
+  linkBtn.textContent = s.linked ? "Linked to master" : "Unlinked (own structure)";
+  linkBtn.setAttribute("aria-pressed", String(s.linked));
+  linkBtn.classList.toggle("on", s.linked);
+  const structure = structureOf(s);
+  $(`form-${s.id}`).textContent = formName(structure);
   const have = files[s.id].length;
   const need = neededCount(structure) || 1;
   const el = $(`count-${s.id}`);
@@ -109,7 +164,7 @@ async function addFiles(s, list, input) {
 function buildConfig() {
   const tracks = SECTIONS.filter((s) => files[s.id].length).map((s) => ({
     name: s.id,
-    structure: $(`structure-${s.id}`).value.toUpperCase().replace(/[^A-Z]/g, "") || "A",
+    structure: structureOf(s) || "A",
     gain: Number($(`gain-${s.id}`).value) || 0,
     pool: files[s.id].map((n) => `${s.id}/${n}`),
     settings: s.settings,
