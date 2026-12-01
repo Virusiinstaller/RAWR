@@ -1,6 +1,7 @@
 import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
+import { randomSongName, slug } from "./names.js";
 import { describe, randomStructure } from "./structures.js";
 
 // The first four sections mirror config-example.toml in schollz/raw: one pool of
@@ -279,7 +280,8 @@ function saveBlob(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-const fileBase = () => `rawr-seed${$("seed").value}`;
+// Downloads are named after the song, e.g. "silver-wyrm-full.wav".
+const fileBase = () => slug($("songname").value, `rawr-seed${$("seed").value}`);
 const label = (id) => (SECTIONS.find((s) => s.id === id) || { label: id }).label;
 
 $("download").addEventListener("click", () => {
@@ -329,6 +331,9 @@ function updateLength() {
 $("tempo").addEventListener("input", updateLength);
 $("bars").addEventListener("input", updateLength);
 updateLength();
+
+$("songname").value = randomSongName();
+$("randomName").addEventListener("click", () => { $("songname").value = randomSongName(); });
 
 $("randomSeed").addEventListener("click", () => {
   $("seed").value = Math.floor(Math.random() * 1e6);

@@ -13,6 +13,10 @@
 
   <details open>
     <summary>Song settings</summary>
+    <div class="namerow">
+      <label>Song name<input type="text" id="songname" maxlength="60" spellcheck="false" autocomplete="off"></label>
+      <button class="ghost" id="randomName">Random name</button>
+    </div>
     <div class="grid">
       <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
       <label>Song bars<input type="number" id="bars" value="56" min="1" max="224"></label>
