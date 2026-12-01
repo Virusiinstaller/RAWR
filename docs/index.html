@@ -11,6 +11,17 @@
   <h1>RAWR</h1>
   <p class="sub">random audio workstation rewind. fill each section with loops and it builds a song. a web version of <a href="https://github.com/schollz/raw">raw</a> by schollz.</p>
 
+  <details open>
+    <summary>Song settings</summary>
+    <div class="grid">
+      <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
+      <label>Song bars<input type="number" id="bars" value="56" min="1" max="224"></label>
+      <label>Bars in each sample<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
+      <label>Seed<input type="number" id="seed" value="1"></label>
+    </div>
+    <p class="length" id="length"></p>
+  </details>
+
   <section class="card master">
     <h2>Master structure</h2>
     <p class="count">Sections linked to the master follow it. Unlink a section to give it its own.</p>
@@ -20,16 +31,6 @@
   </section>
 
   <div id="sections"></div>
-
-  <details open>
-    <summary>Song settings</summary>
-    <div class="grid">
-      <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
-      <label>Song bars<input type="number" id="bars" value="56" min="1" max="224"></label>
-      <label>Bars in each sample<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
-      <label>Seed<input type="number" id="seed" value="1"></label>
-    </div>
-  </details>
 
   <section class="buttons">
     <button id="generate" disabled>Generate</button>

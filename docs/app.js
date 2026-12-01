@@ -224,6 +224,23 @@ $("download").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+// Estimated length: each bar is 4 beats, so seconds = bars * 4 * 60 / BPM.
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+}
+function updateLength() {
+  const bpm = Number($("tempo").value);
+  const bars = Number($("bars").value);
+  const el = $("length");
+  if (!(bpm > 0) || !(bars > 0)) { el.textContent = ""; return; }
+  el.textContent = `Estimated song length: ${formatTime((bars * 4 * 60) / bpm)} (${bars} bars at ${bpm} BPM)`;
+}
+$("tempo").addEventListener("input", updateLength);
+$("bars").addEventListener("input", updateLength);
+updateLength();
+
 $("randomSeed").addEventListener("click", () => {
   $("seed").value = Math.floor(Math.random() * 1e6);
 });
