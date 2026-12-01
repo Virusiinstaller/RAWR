@@ -1,4 +1,4 @@
-// RAWR web: pure DSP helpers working on arrays of Float32Array channels.
+// REWIND web: pure DSP helpers working on arrays of Float32Array channels.
 // A "buffer" here is { sampleRate, channels: [Float32Array, ...] }.
 
 // Seeded random number generator (mulberry32) so a seed reproduces a song.

@@ -52,3 +52,4 @@ textarea {
 .drop.small { padding: 12px; margin-bottom: 12px; }
 input[type=text] { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1c; color: #eee;
   border: 1px solid #333; border-radius: 8px; font-size: 1rem; letter-spacing: 0.1em; }
+.sub a { color: #e8505b; }

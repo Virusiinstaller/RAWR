@@ -1,4 +1,44 @@
-# raw
+# REWIND
+
+**REWIND** is a browser version of Zack Scholl's (schollz) [raw](https://github.com/schollz/raw), the random audio workstation. Load short sample loops, and it builds an entire song from them, right in the web page, with no install.
+
+**Try it:** https://virusiinstaller.github.io/RAWR/
+
+> REWIND is a fork of [schollz/raw](https://github.com/schollz/raw) and is built on his idea, his song structure and his sample-chopping approach. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
+
+## how it works
+
+1. Add loops to the four sections: **Drums**, **Chords**, **Melody** and **Strings**. These match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`.
+2. Each section has a *structure* string, such as `ABCDEFG` (chords use `AACDEFG`). The song's bars are shared equally between the letters, and each different letter picks its own random sample from the section's pool. The same letter always reuses the same sample. A section with the structure `ABCDEFG` wants 7 samples; `AACDEFG` wants 6. Fewer is fine, samples just repeat.
+3. Set the tempo, song length, sample length (in bars) and a seed. The same seed gives the same song.
+4. Press **Generate**, then **Play** or **Download WAV**.
+
+While building, each beat of each loop can randomly be stuttered, reversed or pitch-jumped, using the odds from the original example config. Each section has its own gain, and the sections are mixed and normalised.
+
+## how it differs from raw
+
+| | raw (original) | REWIND |
+|---|---|---|
+| runs | command line, Go | in the browser, JavaScript |
+| audio engine | sox and SuperCollider | Web Audio and plain JavaScript |
+| config | TOML file | page controls |
+| effects | stutter, reverse, pitch, jump, reverb, tape stop and more | stutter, reverse, pitch jump (more to come) |
+
+Still to do: reverb, tape stop, delay, jump and the other effects from the original.
+
+The web page lives in the `docs/` folder (`index.html`, `app.js`, `song.js`, `dsp.js`, `style.css`) and is served by GitHub Pages. The original Go code is left untouched.
+
+## credits and acknowledgements
+
+- **raw** was created by [Zack Scholl (schollz)](https://github.com/schollz) and was used to make the album [paracosms](https://infinitedigits.bandcamp.com/album/paracosms) by infinite digits. The process, the song structure idea, the sample-chopping effects and the example configuration all come from his work: https://github.com/schollz/raw
+- raw is based on his earlier projects [dnb.lua](https://github.com/schollz/dnb.lua), [makebreakbeat](https://github.com/schollz/makebreakbeat/) and [sampswap](https://github.com/schollz/sampswap/). Read more about the process on [his blog](https://schollz.com/blog/paracosms/).
+- Licensed under the MIT license, copyright (c) 2022 Zack. See `LICENSE`.
+
+---
+
+## the original project: raw (by schollz)
+
+The text below is the original README from [schollz/raw](https://github.com/schollz/raw), kept as written.
 
 random audio workstation. basically a command-line program to generate entire songs from short sample loops. this software was used to create [paracosms](https://infinitedigits.bandcamp.com/album/paracosms), a new album by infinite digits.
 
@@ -8,7 +48,7 @@ in this current process I'm focusing on effects and structure. I plan on only us
 
 read more about the process on [my blog](https://schollz.com/blog/paracosms/).
 
-## requirements
+### requirements
 
 - sox
 - supercollider
@@ -33,7 +73,7 @@ make miugens
 make portedplugins
 ```
 
-## usage
+### usage
 
 ```
 > git clone https://github.com/schollz/raw
@@ -42,12 +82,12 @@ make portedplugins
 > ./raw stemstitch --config example/config.toml
 ```
 
-## confg file
+### confg file
 
 see `config-example.toml` and its directory for how to structure samples for a song and add configuration. basically, the config file lets you setup the song structure for each track, and setup effects based on probabilities (0-1).
 
 
-## license
+### license
 
 
 MIT

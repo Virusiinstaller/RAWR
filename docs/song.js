@@ -1,4 +1,4 @@
-// RAWR web: builds a song from one loop, following the idea of song.go / sampswap.go.
+// REWIND web: builds a song from one loop, following the idea of song.go / sampswap.go.
 import * as dsp from "./dsp.js";
 
 export const defaults = {
