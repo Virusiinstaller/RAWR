@@ -1,4 +1,4 @@
-import { generateSong } from "./song.js";
+import { generateSong, randomStructure } from "./song.js";
 import { encodeWav } from "./dsp.js";
 
 // The first four sections mirror config-example.toml in schollz/raw: one pool of
@@ -21,6 +21,10 @@ const SECTIONS = [
 ];
 
 const $ = (id) => document.getElementById(id);
+// Sections start linked to the master structure, except chords, which keeps
+// schollz's example structure (AACDEFG) until you link it.
+const linked = Object.fromEntries(SECTIONS.map((s) => [s.id, s.id !== "chords"]));
+const clean = (v) => v.toUpperCase().replace(/[^A-Z]/g, "");
 const samples = new Map();           // "section/file name" -> { sampleRate, channels }
 const files = Object.fromEntries(SECTIONS.map((s) => [s.id, []])); // section -> [file names]
 let ctx = null;
@@ -49,15 +53,40 @@ for (const s of SECTIONS) {
     <div class="grid">
       <label>Structure<input type="text" id="structure-${s.id}" value="${s.structure}" maxlength="26" autocapitalize="characters" spellcheck="false"></label>
       <label>Gain (dB)<input type="number" id="gain-${s.id}" value="${s.gain}" step="0.5"></label>
+    </div>
+    <div class="row">
+      <button class="ghost small-btn" id="link-${s.id}"></button>
+      <button class="ghost small-btn" id="random-${s.id}">Randomise</button>
     </div>`;
   $("sections").appendChild(el);
   $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
-  $(`structure-${s.id}`).addEventListener("input", () => refresh(s));
+  $(`structure-${s.id}`).addEventListener("input", (e) => { e.target.value = clean(e.target.value); refresh(s); });
+  $(`link-${s.id}`).addEventListener("click", () => { linked[s.id] = !linked[s.id]; refresh(s); });
+  $(`random-${s.id}`).addEventListener("click", () => {
+    $(`structure-${s.id}`).value = randomStructure();
+    refresh(s);
+  });
   refresh(s);
 }
 
+// Master structure: linked sections follow it.
+function applyMaster() {
+  for (const s of SECTIONS) if (linked[s.id]) refresh(s);
+}
+$("master").addEventListener("input", (e) => { e.target.value = clean(e.target.value); applyMaster(); });
+$("randomMaster").addEventListener("click", () => {
+  $("master").value = randomStructure();
+  applyMaster();
+});
+
 function refresh(s) {
-  const structure = $(`structure-${s.id}`).value.toUpperCase().replace(/[^A-Z]/g, "");
+  const input = $(`structure-${s.id}`);
+  if (linked[s.id]) input.value = clean($("master").value);
+  input.readOnly = linked[s.id];
+  $(`link-${s.id}`).textContent = linked[s.id] ? "Linked to master" : "Link to master";
+  $(`link-${s.id}`).classList.toggle("on", linked[s.id]);
+  $(`random-${s.id}`).disabled = linked[s.id];
+  const structure = clean(input.value);
   const have = files[s.id].length;
   const need = neededCount(structure) || 1;
   const el = $(`count-${s.id}`);
@@ -109,7 +138,7 @@ async function addFiles(s, list, input) {
 function buildConfig() {
   const tracks = SECTIONS.filter((s) => files[s.id].length).map((s) => ({
     name: s.id,
-    structure: $(`structure-${s.id}`).value.toUpperCase().replace(/[^A-Z]/g, "") || "A",
+    structure: clean($(`structure-${s.id}`).value) || "A",
     gain: Number($(`gain-${s.id}`).value) || 0,
     pool: files[s.id].map((n) => `${s.id}/${n}`),
     settings: s.settings,

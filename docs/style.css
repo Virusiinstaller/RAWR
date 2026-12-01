@@ -53,3 +53,9 @@ textarea {
 input[type=text] { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1c; color: #eee;
   border: 1px solid #333; border-radius: 8px; font-size: 1rem; letter-spacing: 0.1em; }
 .sub a { color: #e8505b; }
+.master { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+.master label { flex: 1; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+button.small-btn { flex: 0 0 auto; padding: 9px 12px; font-size: 0.85rem; }
+button.small-btn.on { background: #e8505b; color: #fff; }
+input[readonly] { color: #888; }
