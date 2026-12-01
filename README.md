@@ -42,6 +42,26 @@ A structure has up to 7 parts, written with the letters A to G (A is part 1, G i
 
 Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/wiki/Song_structure), [Wikipedia: Musical form](https://en.wikipedia.org/wiki/Musical_form), [Wikipedia: Through-composed music](https://en.wikipedia.org/wiki/Through-composed_music), [Ableton: Common Forms](https://makingmusic.ableton.com/common-forms-1-elements-of-song-form), [MasterClass: common song structures](https://www.masterclass.com/articles/songwriting-101-learn-common-song-structures), [Music Gateway: song structures](https://www.musicgateway.com/blog/how-to/the-complete-guide-to-song-structures), [Musical-U: song forms](https://www.musical-u.com/learn/anatomy-of-a-song-the-three-most-common-song-forms/), [Backstage: song structures](https://www.backstage.com/magazine/article/song-structures-explained-79605/), [TrueFire: song structures](https://blog.truefire.com/?p=19547), [Unison: EDM song structure](https://unison.audio/edm-song-structure/), [Mixed In Key: arranging a dance track](https://mixedinkey.com/captain-plugins/wiki/how-to-arrange-a-dance-music-track/) and [MusicRadar: loop to track](https://www.musicradar.com/tutorials/music-production-tutorials/how-to-make-a-loop-into-a-fully-fledged-track). I trimmed or adapted some of these to fit seven parts.
 
+## effects
+
+Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Vocals and FX are my own guesses.
+
+| effect | what it does | from |
+|---|---|---|
+| Stutter | repeats a small piece of a beat 4 or 8 times | `sampswap.go` stutter |
+| Reverse | plays a beat backwards | `sampswap.go` reverse |
+| Pitch jump | a beat goes up or down an octave | `sampswap.go` pitch |
+| Jump | swaps a beat for another beat from the loop | `sampswap.go` jump |
+| Slow down | a beat plays at half or two thirds speed | `ProbSlow` |
+| Reverse reverb | a beat gets reverb, then plays backwards as a swell | `sampswap.go` rereverb |
+| Sidechain pump | the level ducks on every beat | `raw.sc` sidechain |
+| Reverb | reverb on the whole track | `raw.sc` reverberate (a Freeverb style reverb here) |
+| Tape saturation | warm saturation and a gentle filter | `raw.sc` tapedeck |
+| Echo in the gaps | a two-beat echo fills any silence | `raw.sc` oneworddelay |
+| Tape stops | the tape slows a little and recovers, a set number per track (song settings) | `raw.sc` tapestop |
+
+The slider chances are rolled for every beat, and the same seed gives the same result. The web versions are simpler and will not sound identical to the SuperCollider ones.
+
 ## how it differs from raw
 
 | | raw (original) | RAWR |
@@ -50,9 +70,9 @@ Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/
 | audio engine | sox and SuperCollider | Web Audio and plain JavaScript |
 | config | TOML file | page controls |
 | structure | typed by hand in the config | typed, linked to a master, or randomised from known forms |
-| effects | stutter, reverse, pitch, jump, reverb, tape stop and more | stutter, reverse, pitch jump (more to come) |
+| effects | stutter, reverse, pitch, jump, reverb, tape stop and more (SuperCollider and sox) | the same ideas, rebuilt in JavaScript (see [effects](#effects)) |
 
-Still to do: reverb, tape stop, delay, jump and the other effects from the original.
+Still to do: bitcrush, the random mute and filter toggles, and the kick drum synth from `raw.sc`, plus automatic tempo detection.
 
 The web page lives in the `docs/` folder (`index.html`, `app.js`, `song.js`, `dsp.js`, `style.css`) and is served by GitHub Pages. The original Go code is left untouched.
 
