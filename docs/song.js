@@ -137,7 +137,12 @@ export async function generateSong(cfg, samples, onProgress) {
   }
 
   if (onProgress) onProgress("Mixing…");
-  return dsp.normalize(dsp.mix(trackBufs));
+  const mixed = dsp.mix(trackBufs);
+  // Scale the stems by the same amount as the mix, so the stems add up to it.
+  const g = dsp.normalizeGain(mixed);
+  const song = dsp.gain(mixed, g);
+  song.stems = trackBufs.map((b, i) => ({ name: cfg.tracks[i].name, buffer: dsp.gain(b, g) }));
+  return song;
 }
 
 function stripNames(p) {

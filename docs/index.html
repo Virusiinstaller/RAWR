@@ -37,11 +37,18 @@
   <section class="buttons">
     <button id="generate" disabled>Generate</button>
     <button id="play" disabled>Play</button>
-    <button id="download" disabled>Download WAV</button>
+    <button id="download" disabled>Download full song</button>
     <button id="randomSeed" class="ghost">Random seed</button>
   </section>
 
   <p id="status" role="status"></p>
+
+  <section class="card" id="stems" hidden>
+    <h2>Stems</h2>
+    <p class="count">One file for each sound source, with its effects and gain. They add up to the full song.</p>
+    <div id="stem-buttons" class="stems"></div>
+    <button id="download-zip">Download all stems (zip)</button>
+  </section>
 </main>
 <script type="module" src="app.js"></script>
 </body>

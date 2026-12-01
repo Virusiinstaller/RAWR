@@ -1,5 +1,6 @@
 import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
+import { makeZip } from "./zip.js";
 import { describe, randomStructure } from "./structures.js";
 
 // The first four sections mirror config-example.toml in schollz/raw: one pool of
@@ -247,6 +248,7 @@ $("generate").addEventListener("click", () => {
       song = await generateSong(buildConfig(), samples, status);
       $("play").disabled = false;
       $("download").disabled = false;
+      showStems();
       const secs = song.channels[0].length / song.sampleRate;
       status(`Done: ${secs.toFixed(1)}s song in ${((performance.now() - t0) / 1000).toFixed(1)}s.`);
     } catch (err) {
@@ -270,13 +272,45 @@ $("play").addEventListener("click", () => {
   $("play").textContent = "Stop";
 });
 
-$("download").addEventListener("click", () => {
-  if (!song) return;
+function saveBlob(blob, name) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([encodeWav(song)], { type: "audio/wav" }));
-  a.download = `rawr-seed${$("seed").value}.wav`;
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fileBase = () => `rawr-seed${$("seed").value}`;
+const label = (id) => (SECTIONS.find((s) => s.id === id) || { label: id }).label;
+
+$("download").addEventListener("click", () => {
+  if (!song) return;
+  saveBlob(new Blob([encodeWav(song)], { type: "audio/wav" }), `${fileBase()}-full.wav`);
+});
+
+// One button for each stem, plus a zip of them all.
+function showStems() {
+  const box = $("stem-buttons");
+  box.innerHTML = "";
+  for (const stem of song.stems) {
+    const b = document.createElement("button");
+    b.className = "ghost";
+    b.textContent = `Download ${label(stem.name).toLowerCase()}`;
+    b.addEventListener("click", () => {
+      saveBlob(new Blob([encodeWav(stem.buffer)], { type: "audio/wav" }), `${fileBase()}-${stem.name}.wav`);
+    });
+    box.appendChild(b);
+  }
+  $("stems").hidden = false;
+}
+
+$("download-zip").addEventListener("click", () => {
+  if (!song) return;
+  const base = fileBase();
+  const zip = makeZip([
+    { name: `${base}-full.wav`, data: new Uint8Array(encodeWav(song)) },
+    ...song.stems.map((s) => ({ name: `${base}-${s.name}.wav`, data: new Uint8Array(encodeWav(s.buffer)) })),
+  ]);
+  saveBlob(new Blob([zip], { type: "application/zip" }), `${base}-stems.zip`);
 });
 
 // Estimated length: each bar is 4 beats, so seconds = bars * 4 * 60 / BPM.
