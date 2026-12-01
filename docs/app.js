@@ -1,7 +1,7 @@
 import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
 
-// The four sections mirror config-example.toml in schollz/raw: one pool of
+// The first four sections mirror config-example.toml in schollz/raw: one pool of
 // samples per track (folders 0-3), a structure string, and a gain. The effect
 // odds are the example's own values for each track.
 const SECTIONS = [
@@ -13,6 +13,9 @@ const SECTIONS = [
     settings: { probStutter: 0.1, probReverse: 0, probPitch: 0 } },
   { id: "strings", label: "Strings", folder: 3, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, probReverse: 0.01, probPitch: 0 } },
+  // Not in schollz's example config: an extra RAWR section, with gentle effects.
+  { id: "vocals", label: "Vocals", folder: 4, structure: "ABCDEFG", gain: -2.5,
+    settings: { probStutter: 0.08, probReverse: 0.02, probPitch: 0 } },
 ];
 
 const $ = (id) => document.getElementById(id);
