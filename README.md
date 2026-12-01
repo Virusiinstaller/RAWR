@@ -1,10 +1,10 @@
-# REWIND
+# RAWR
 
-**REWIND** is a browser version of Zack Scholl's (schollz) [raw](https://github.com/schollz/raw), the random audio workstation. Load short sample loops, and it builds an entire song from them, right in the web page, with no install.
+**RAWR** stands for **random audio workstation rewind**. It is a rewind of Zack Scholl's (schollz) [raw](https://github.com/schollz/raw), the random audio workstation, rebuilt to run in the browser. Load short sample loops, and it builds an entire song from them, right in the web page, with no install.
 
 **Try it:** https://virusiinstaller.github.io/RAWR/
 
-> REWIND is a fork of [schollz/raw](https://github.com/schollz/raw) and is built on his idea, his song structure and his sample-chopping approach. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
+> RAWR is a fork of [schollz/raw](https://github.com/schollz/raw) and is built on his idea, his song structure and his sample-chopping approach. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
 
 ## how it works
 
@@ -17,7 +17,7 @@ While building, each beat of each loop can randomly be stuttered, reversed or pi
 
 ## how it differs from raw
 
-| | raw (original) | REWIND |
+| | raw (original) | RAWR |
 |---|---|---|
 | runs | command line, Go | in the browser, JavaScript |
 | audio engine | sox and SuperCollider | Web Audio and plain JavaScript |

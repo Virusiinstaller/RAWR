@@ -159,7 +159,7 @@ $("download").addEventListener("click", () => {
   if (!song) return;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([encodeWav(song)], { type: "audio/wav" }));
-  a.download = `rewind-seed${$("seed").value}.wav`;
+  a.download = `rawr-seed${$("seed").value}.wav`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
