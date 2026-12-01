@@ -8,7 +8,7 @@
 
 ## how it works
 
-1. Add loops to the five sections: **Drums**, **Chords**, **Melody**, **Strings** and **Vocals**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Vocals is new in RAWR.
+1. Add loops to the six sections: **Drums**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Vocals and FX are new in RAWR.
 2. Each section has a *structure* string, such as `ABCDEFG` (chords use `AACDEFG`). The song's bars are shared equally between the letters, and each different letter picks its own random sample from the section's pool. The same letter always reuses the same sample. A section with the structure `ABCDEFG` wants 7 samples; `AACDEFG` wants 6. Fewer is fine, samples just repeat.
 3. Set the tempo, song length, sample length (in bars) and a seed. The same seed gives the same song.
 4. Press **Generate**, then **Play** or **Download WAV**.

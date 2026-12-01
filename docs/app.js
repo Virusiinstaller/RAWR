@@ -13,9 +13,11 @@ const SECTIONS = [
     settings: { probStutter: 0.1, probReverse: 0, probPitch: 0 } },
   { id: "strings", label: "Strings", folder: 3, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, probReverse: 0.01, probPitch: 0 } },
-  // Not in schollz's example config: an extra RAWR section, with gentle effects.
+  // Vocals and FX are not in schollz's example config: extra RAWR sections.
   { id: "vocals", label: "Vocals", folder: 4, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.08, probReverse: 0.02, probPitch: 0 } },
+  { id: "fx", label: "FX", folder: 5, structure: "ABCDEFG", gain: -2.5,
+    settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03 } },
 ];
 
 const $ = (id) => document.getElementById(id);
