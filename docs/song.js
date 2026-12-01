@@ -12,10 +12,9 @@ export const defaults = {
   filterSweep: true, // low-pass opens up across the song
 };
 
-// loop: { sampleRate, channels } -> returns a finished song buffer.
-export function generate(loop, opts) {
-  const o = { ...defaults, ...opts };
-  const rng = dsp.makeRng(o.seed);
+// Render `o.bars` bars from one loop: retime, cut into beats, randomly edit.
+// No sweep or normalizing here, so the result can be mixed with other tracks.
+export function renderBeats(loop, o, rng) {
   const sr = loop.sampleRate;
   const numCh = loop.channels.length;
 
@@ -30,7 +29,7 @@ export function generate(loop, opts) {
     slices.push(dsp.slice(fitted, b * beatLen, (b + 1) * beatLen));
   }
 
-  // 3. Walk through every beat of the song and randomly edit slices.
+  // 3. Walk through every beat and randomly edit slices.
   const totalBeats = Math.round(o.bars * 4);
   const pieces = [];
   for (let beat = 0; beat < totalBeats; beat++) {
@@ -40,9 +39,61 @@ export function generate(loop, opts) {
     if (rng() < o.probPitch) s = dsp.pitch(s, rng() < 0.5 ? 12 : -12);
     pieces.push(dsp.declick(s));
   }
-  let song = dsp.concat(pieces, sr, numCh);
+  return dsp.concat(pieces, sr, numCh);
+}
 
-  // 4. Optional filter sweep over the whole song, then normalize.
+// Simple single-loop song (kept for tests and quick use).
+export function generate(loop, opts) {
+  const o = { ...defaults, ...opts };
+  let song = renderBeats(loop, o, dsp.makeRng(o.seed));
   if (o.filterSweep) song = dsp.filterSweep(song, 200, 20000);
   return dsp.normalize(song);
+}
+
+// Full song from a config, like song.go's Generate.
+//   cfg: { tempo, bars, seed, <default part settings>, tracks: [...] }
+//   track: { name, structure: "AAB", gain (dB), filterSweep, sample,
+//            parts: [{ name: "A", sample: "kick.wav", loopBars, probStutter, ... }] }
+//   samples: Map of file name -> { sampleRate, channels }
+// Each letter in a structure gets an equal share of the bars. A part named
+// "other" (or, failing that, the first part) is used for letters with no part.
+export function generateSong(cfg, samples) {
+  const o = { ...defaults, ...cfg };
+  if (!Array.isArray(cfg.tracks) || cfg.tracks.length === 0) throw new Error("Config has no tracks.");
+  if (samples.size === 0) throw new Error("Load at least one sample first.");
+  const sr = samples.values().next().value.sampleRate;
+  const lookup = (name) => {
+    const b = samples.get(name);
+    if (!b) throw new Error(`Sample "${name}" is not loaded.`);
+    return dsp.toStereo(dsp.convertRate(b, sr));
+  };
+
+  const trackBufs = cfg.tracks.map((track, ti) => {
+    const letters = String(track.structure || "A").split("");
+    const parts = track.parts && track.parts.length ? track.parts : [{ name: letters[0] }];
+    const byName = new Map(parts.map((p) => [p.name, p]));
+    const fallback = byName.get("other") || parts[0];
+    const rng = dsp.makeRng(o.seed * 1000 + ti + 1);
+    const pieces = [];
+    letters.forEach((letter, j) => {
+      const start = Math.round((o.bars * j) / letters.length);
+      const next = j < letters.length - 1 ? Math.round((o.bars * (j + 1)) / letters.length) : o.bars;
+      const bars = next - start;
+      if (bars <= 0) return;
+      const p = byName.get(letter) || fallback;
+      const sampleName = p.sample || track.sample;
+      if (!sampleName) throw new Error(`Track "${track.name}" part "${letter}" has no sample.`);
+      pieces.push(renderBeats(lookup(sampleName), { ...o, ...stripNames(p), bars }, rng));
+    });
+    let buf = dsp.concat(pieces, sr, 2);
+    if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
+    return dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20));
+  });
+
+  return dsp.normalize(dsp.mix(trackBufs));
+}
+
+function stripNames(p) {
+  const { name, sample, ...rest } = p;
+  return rest;
 }

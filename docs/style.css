@@ -33,3 +33,10 @@ button {
 button:disabled { background: #333; color: #777; cursor: default; }
 button.ghost { background: #222; color: #ccc; }
 #status { min-height: 1.4em; color: #9ad; }
+details { margin-bottom: 20px; background: #181818; border-radius: 8px; padding: 10px 12px; }
+summary { cursor: pointer; color: #ccc; }
+.hint { color: #888; font-size: 0.85rem; }
+textarea {
+  width: 100%; margin: 8px 0; padding: 10px; background: #1c1c1c; color: #eee;
+  border: 1px solid #333; border-radius: 8px; font: 0.8rem ui-monospace, monospace;
+}

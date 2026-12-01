@@ -1,9 +1,9 @@
-import { generate } from "./song.js";
+import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
 
 const $ = (id) => document.getElementById(id);
 let ctx = null;
-let loop = null;      // decoded input: { sampleRate, channels }
+const samples = new Map(); // file name -> { sampleRate, channels }
 let song = null;      // generated song, same shape
 let source = null;    // currently playing node
 
@@ -19,25 +19,45 @@ for (const [id, out] of [["probStutter", "vStutter"], ["probReverse", "vReverse"
   $(id).addEventListener("input", () => { $(out).textContent = Number($(id).value).toFixed(2); });
 }
 
+function starterConfig() {
+  const tracks = [...samples.keys()].map((name) => ({
+    name: name.replace(/\.[^.]+$/, ""),
+    structure: "A",
+    gain: 0,
+    filterSweep: $("filterSweep").checked,
+    parts: [{ name: "A", sample: name }],
+  }));
+  return JSON.stringify({ tracks }, null, 2);
+}
+
 $("file").addEventListener("change", async (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  try {
-    status("Decoding…");
-    const ab = await f.arrayBuffer();
-    const decoded = await getCtx().decodeAudioData(ab);
-    loop = {
-      sampleRate: decoded.sampleRate,
-      channels: Array.from({ length: Math.min(2, decoded.numberOfChannels) }, (_, i) => decoded.getChannelData(i).slice()),
-    };
-    $("fileLabel").textContent = `${f.name} (${decoded.duration.toFixed(2)}s)`;
-    $("drop").classList.add("has-file");
-    $("generate").disabled = false;
-    status("Loop ready. Press Generate.");
-  } catch (err) {
-    console.error(err);
-    status("Could not read that file. Try a wav or mp3.");
+  const files = [...e.target.files];
+  if (!files.length) return;
+  status("Decoding…");
+  samples.clear();
+  const failed = [];
+  for (const f of files) {
+    try {
+      const decoded = await getCtx().decodeAudioData(await f.arrayBuffer());
+      samples.set(f.name, {
+        sampleRate: decoded.sampleRate,
+        channels: Array.from({ length: Math.min(2, decoded.numberOfChannels) }, (_, i) => decoded.getChannelData(i).slice()),
+      });
+    } catch (err) {
+      console.error(err);
+      failed.push(f.name);
+    }
   }
+  if (!samples.size) { status("Could not read those files. Try wav or mp3."); return; }
+  $("fileLabel").textContent = `${samples.size} loop${samples.size > 1 ? "s" : ""} loaded: ${[...samples.keys()].join(", ")}`;
+  $("drop").classList.add("has-file");
+  $("config").value = starterConfig();
+  $("generate").disabled = false;
+  status(failed.length ? `Loaded. Skipped: ${failed.join(", ")}` : "Loops ready. Press Generate.");
+});
+
+$("resetConfig").addEventListener("click", () => {
+  if (samples.size) $("config").value = starterConfig();
 });
 
 function readOptions() {
@@ -59,21 +79,24 @@ function stop() {
 }
 
 $("generate").addEventListener("click", () => {
-  if (!loop) return;
+  if (!samples.size) return;
   stop();
   status("Generating…");
   // let the status text paint before the heavy work
   setTimeout(() => {
     try {
       const t0 = performance.now();
-      song = generate(loop, readOptions());
+      let tracks;
+      try { tracks = JSON.parse($("config").value).tracks; }
+      catch (_) { status("The tracks JSON is not valid. Check commas and quotes."); return; }
+      song = generateSong({ ...readOptions(), tracks }, samples);
       $("play").disabled = false;
       $("download").disabled = false;
       const secs = song.channels[0].length / song.sampleRate;
       status(`Done: ${secs.toFixed(1)}s song in ${Math.round(performance.now() - t0)} ms.`);
     } catch (err) {
       console.error(err);
-      status("Something went wrong generating the song.");
+      status(err && err.message ? err.message : "Something went wrong generating the song.");
     }
   }, 20);
 });
