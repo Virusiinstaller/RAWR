@@ -9,37 +9,18 @@
 <body>
 <main>
   <h1>RAWR</h1>
-  <p class="sub">random audio workstation. drop in a short loop and it builds a song.</p>
+  <p class="sub">random audio workstation. fill each section with loops and it builds a song.</p>
 
-  <section>
-    <label class="drop" id="drop">
-      <input type="file" id="file" accept="audio/*" multiple>
-      <span id="fileLabel">Choose one or more audio loops (wav, mp3…)</span>
-    </label>
-  </section>
+  <div id="sections"></div>
 
-  <section class="grid">
-    <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
-    <label>Song bars<input type="number" id="bars" value="16" min="1" max="128"></label>
-    <label>Loop is how many bars?<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
-    <label>Seed<input type="number" id="seed" value="1"></label>
-  </section>
-
-  <section class="sliders">
-    <label>Stutter <output id="vStutter">0.15</output>
-      <input type="range" id="probStutter" min="0" max="1" step="0.01" value="0.15"></label>
-    <label>Reverse <output id="vReverse">0.10</output>
-      <input type="range" id="probReverse" min="0" max="1" step="0.01" value="0.1"></label>
-    <label>Pitch jump <output id="vPitch">0.05</output>
-      <input type="range" id="probPitch" min="0" max="1" step="0.01" value="0.05"></label>
-    <label class="check"><input type="checkbox" id="filterSweep" checked> Filter sweep</label>
-  </section>
-
-  <details>
-    <summary>Tracks and structure (JSON)</summary>
-    <p class="hint">Each track plays its structure letters in order, sharing the song bars equally. Each part picks a sample by file name and can override the sliders above.</p>
-    <textarea id="config" rows="14" spellcheck="false"></textarea>
-    <button id="resetConfig" class="ghost">Reset from loaded files</button>
+  <details open>
+    <summary>Song settings</summary>
+    <div class="grid">
+      <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
+      <label>Song bars<input type="number" id="bars" value="56" min="1" max="224"></label>
+      <label>Bars in each sample<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
+      <label>Seed<input type="number" id="seed" value="1"></label>
+    </div>
   </details>
 
   <section class="buttons">

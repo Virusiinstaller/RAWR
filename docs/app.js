@@ -1,75 +1,120 @@
 import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
 
+// The four sections mirror config-example.toml in schollz/raw: one pool of
+// samples per track (folders 0-3), a structure string, and a gain. The effect
+// odds are the example's own values for each track.
+const SECTIONS = [
+  { id: "drums",  label: "Drums",   folder: 0, structure: "ABCDEFG", gain: 0,
+    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02 } },
+  { id: "chords", label: "Chords",  folder: 1, structure: "AACDEFG", gain: -2.5,
+    settings: { probStutter: 0.2, probReverse: 0, probPitch: 0 } },
+  { id: "melody", label: "Melody",  folder: 2, structure: "ABCDEFG", gain: -2.5,
+    settings: { probStutter: 0.1, probReverse: 0, probPitch: 0 } },
+  { id: "strings", label: "Strings", folder: 3, structure: "ABCDEFG", gain: -2.5,
+    settings: { probStutter: 0.1, probReverse: 0.01, probPitch: 0 } },
+];
+
 const $ = (id) => document.getElementById(id);
+const samples = new Map();           // "section/file name" -> { sampleRate, channels }
+const files = Object.fromEntries(SECTIONS.map((s) => [s.id, []])); // section -> [file names]
 let ctx = null;
-const samples = new Map(); // file name -> { sampleRate, channels }
-let song = null;      // generated song, same shape
-let source = null;    // currently playing node
+let song = null;
+let source = null;
 
 function status(msg) { $("status").textContent = msg; }
-
 function getCtx() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   return ctx;
 }
+const neededCount = (structure) => new Set(structure.split("")).size;
 
-// Show slider values next to their labels.
-for (const [id, out] of [["probStutter", "vStutter"], ["probReverse", "vReverse"], ["probPitch", "vPitch"]]) {
-  $(id).addEventListener("input", () => { $(out).textContent = Number($(id).value).toFixed(2); });
+// ---- build the section cards ----
+for (const s of SECTIONS) {
+  const el = document.createElement("section");
+  el.className = "card";
+  el.innerHTML = `
+    <h2>${s.label}</h2>
+    <p class="count" id="count-${s.id}"></p>
+    <div class="chips" id="chips-${s.id}"></div>
+    <label class="drop small">
+      <input type="file" accept="audio/*" multiple id="file-${s.id}">
+      <span>+ Add ${s.label.toLowerCase()} samples</span>
+    </label>
+    <div class="grid">
+      <label>Structure<input type="text" id="structure-${s.id}" value="${s.structure}" maxlength="26" autocapitalize="characters" spellcheck="false"></label>
+      <label>Gain (dB)<input type="number" id="gain-${s.id}" value="${s.gain}" step="0.5"></label>
+    </div>`;
+  $("sections").appendChild(el);
+  $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
+  $(`structure-${s.id}`).addEventListener("input", () => refresh(s));
+  refresh(s);
 }
 
-function starterConfig() {
-  const tracks = [...samples.keys()].map((name) => ({
-    name: name.replace(/\.[^.]+$/, ""),
-    structure: "A",
-    gain: 0,
-    filterSweep: $("filterSweep").checked,
-    parts: [{ name: "A", sample: name }],
-  }));
-  return JSON.stringify({ tracks }, null, 2);
+function refresh(s) {
+  const structure = $(`structure-${s.id}`).value.toUpperCase().replace(/[^A-Z]/g, "");
+  const have = files[s.id].length;
+  const need = neededCount(structure) || 1;
+  const el = $(`count-${s.id}`);
+  el.textContent = `${have} of ${need} samples` + (have && have < need ? " (some will repeat)" : "");
+  el.className = "count" + (have >= need ? " ok" : have ? " warn" : "");
+  const chips = $(`chips-${s.id}`);
+  chips.innerHTML = "";
+  for (const name of files[s.id]) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = name;
+    const x = document.createElement("button");
+    x.textContent = "×";
+    x.setAttribute("aria-label", `Remove ${name}`);
+    x.addEventListener("click", () => {
+      files[s.id] = files[s.id].filter((n) => n !== name);
+      samples.delete(`${s.id}/${name}`);
+      refresh(s);
+    });
+    chip.appendChild(x);
+    chips.appendChild(chip);
+  }
+  $("generate").disabled = !SECTIONS.some((t) => files[t.id].length);
 }
 
-$("file").addEventListener("change", async (e) => {
-  const files = [...e.target.files];
-  if (!files.length) return;
+async function addFiles(s, list, input) {
+  if (!list.length) return;
   status("Decoding…");
-  samples.clear();
   const failed = [];
-  for (const f of files) {
+  for (const f of list) {
     try {
-      const decoded = await getCtx().decodeAudioData(await f.arrayBuffer());
-      samples.set(f.name, {
-        sampleRate: decoded.sampleRate,
-        channels: Array.from({ length: Math.min(2, decoded.numberOfChannels) }, (_, i) => decoded.getChannelData(i).slice()),
+      const d = await getCtx().decodeAudioData(await f.arrayBuffer());
+      samples.set(`${s.id}/${f.name}`, {
+        sampleRate: d.sampleRate,
+        channels: Array.from({ length: Math.min(2, d.numberOfChannels) }, (_, i) => d.getChannelData(i).slice()),
       });
+      if (!files[s.id].includes(f.name)) files[s.id].push(f.name);
     } catch (err) {
       console.error(err);
       failed.push(f.name);
     }
   }
-  if (!samples.size) { status("Could not read those files. Try wav or mp3."); return; }
-  $("fileLabel").textContent = `${samples.size} loop${samples.size > 1 ? "s" : ""} loaded: ${[...samples.keys()].join(", ")}`;
-  $("drop").classList.add("has-file");
-  $("config").value = starterConfig();
-  $("generate").disabled = false;
-  status(failed.length ? `Loaded. Skipped: ${failed.join(", ")}` : "Loops ready. Press Generate.");
-});
+  input.value = "";
+  refresh(s);
+  status(failed.length ? `Could not read: ${failed.join(", ")}` : "Samples ready. Press Generate.");
+}
 
-$("resetConfig").addEventListener("click", () => {
-  if (samples.size) $("config").value = starterConfig();
-});
-
-function readOptions() {
+// ---- generate / play / download ----
+function buildConfig() {
+  const tracks = SECTIONS.filter((s) => files[s.id].length).map((s) => ({
+    name: s.id,
+    structure: $(`structure-${s.id}`).value.toUpperCase().replace(/[^A-Z]/g, "") || "A",
+    gain: Number($(`gain-${s.id}`).value) || 0,
+    pool: files[s.id].map((n) => `${s.id}/${n}`),
+    settings: s.settings,
+  }));
   return {
     tempo: Number($("tempo").value),
     bars: Number($("bars").value),
     loopBars: Number($("loopBars").value),
     seed: Number($("seed").value),
-    probStutter: Number($("probStutter").value),
-    probReverse: Number($("probReverse").value),
-    probPitch: Number($("probPitch").value),
-    filterSweep: $("filterSweep").checked,
+    tracks,
   };
 }
 
@@ -79,26 +124,21 @@ function stop() {
 }
 
 $("generate").addEventListener("click", () => {
-  if (!samples.size) return;
   stop();
   status("Generating…");
-  // let the status text paint before the heavy work
   setTimeout(() => {
     try {
       const t0 = performance.now();
-      let tracks;
-      try { tracks = JSON.parse($("config").value).tracks; }
-      catch (_) { status("The tracks JSON is not valid. Check commas and quotes."); return; }
-      song = generateSong({ ...readOptions(), tracks }, samples);
+      song = generateSong(buildConfig(), samples);
       $("play").disabled = false;
       $("download").disabled = false;
       const secs = song.channels[0].length / song.sampleRate;
-      status(`Done: ${secs.toFixed(1)}s song in ${Math.round(performance.now() - t0)} ms.`);
+      status(`Done: ${secs.toFixed(1)}s song in ${((performance.now() - t0) / 1000).toFixed(1)}s.`);
     } catch (err) {
       console.error(err);
       status(err && err.message ? err.message : "Something went wrong generating the song.");
     }
-  }, 20);
+  }, 30);
 });
 
 $("play").addEventListener("click", () => {
@@ -117,9 +157,8 @@ $("play").addEventListener("click", () => {
 
 $("download").addEventListener("click", () => {
   if (!song) return;
-  const blob = new Blob([encodeWav(song)], { type: "audio/wav" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(new Blob([encodeWav(song)], { type: "audio/wav" }));
   a.download = `rawr-seed${$("seed").value}.wav`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);

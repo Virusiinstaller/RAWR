@@ -52,7 +52,10 @@ export function generate(loop, opts) {
 
 // Full song from a config, like song.go's Generate.
 //   cfg: { tempo, bars, seed, <default part settings>, tracks: [...] }
-//   track: { name, structure: "AAB", gain (dB), filterSweep, sample,
+//   track: { name, structure: "AAB", gain (dB), filterSweep,
+//            pool: ["a.wav", "b.wav"]   // samples to pick from, one per letter
+//            settings: { probStutter, ... }   // applies to every part
+//            sample: "a.wav"                  // or one fixed sample
 //            parts: [{ name: "A", sample: "kick.wav", loopBars, probStutter, ... }] }
 //   samples: Map of file name -> { sampleRate, channels }
 // Each letter in a structure gets an equal share of the bars. A part named
@@ -70,10 +73,24 @@ export function generateSong(cfg, samples) {
 
   const trackBufs = cfg.tracks.map((track, ti) => {
     const letters = String(track.structure || "A").split("");
-    const parts = track.parts && track.parts.length ? track.parts : [{ name: letters[0] }];
+    const parts = track.parts || [];
     const byName = new Map(parts.map((p) => [p.name, p]));
-    const fallback = byName.get("other") || parts[0];
+    const fallback = byName.get("other") || parts[0] || {};
     const rng = dsp.makeRng(o.seed * 1000 + ti + 1);
+
+    // A pool of samples: each distinct letter gets its own file, picked at
+    // random without replacement (reused only if the pool is too small).
+    // The same letter always gets the same file, like the original.
+    const pool = Array.isArray(track.pool) ? [...track.pool] : [];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const fileFor = new Map();
+    for (const letter of letters) {
+      if (!fileFor.has(letter) && pool.length) fileFor.set(letter, pool[fileFor.size % pool.length]);
+    }
+
     const pieces = [];
     letters.forEach((letter, j) => {
       const start = Math.round((o.bars * j) / letters.length);
@@ -81,9 +98,9 @@ export function generateSong(cfg, samples) {
       const bars = next - start;
       if (bars <= 0) return;
       const p = byName.get(letter) || fallback;
-      const sampleName = p.sample || track.sample;
-      if (!sampleName) throw new Error(`Track "${track.name}" part "${letter}" has no sample.`);
-      pieces.push(renderBeats(lookup(sampleName), { ...o, ...stripNames(p), bars }, rng));
+      const sampleName = p.sample || fileFor.get(letter) || track.sample;
+      if (!sampleName) throw new Error(`Track "${track.name}" has no sample for part "${letter}".`);
+      pieces.push(renderBeats(lookup(sampleName), { ...o, ...(track.settings || {}), ...stripNames(p), bars }, rng));
     });
     let buf = dsp.concat(pieces, sr, 2);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
