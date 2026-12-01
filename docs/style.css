@@ -40,3 +40,15 @@ textarea {
   width: 100%; margin: 8px 0; padding: 10px; background: #1c1c1c; color: #eee;
   border: 1px solid #333; border-radius: 8px; font: 0.8rem ui-monospace, monospace;
 }
+.card { background: #181818; border-radius: 12px; padding: 14px; }
+.card h2 { margin: 0 0 2px; font-size: 1.15rem; }
+.count { margin: 0 0 8px; font-size: 0.85rem; color: #888; }
+.count.ok { color: #6c6; }
+.count.warn { color: #db6; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; background: #262626; border-radius: 999px;
+  padding: 4px 4px 4px 10px; font-size: 0.8rem; max-width: 100%; overflow: hidden; }
+.chip button { flex: none; width: 22px; height: 22px; padding: 0; border-radius: 50%; background: #333; font-size: 0.9rem; line-height: 1; }
+.drop.small { padding: 12px; margin-bottom: 12px; }
+input[type=text] { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1c; color: #eee;
+  border: 1px solid #333; border-radius: 8px; font-size: 1rem; letter-spacing: 0.1em; }
