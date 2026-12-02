@@ -86,6 +86,8 @@ Each section has an **Effects** panel. The sliders go from 0 to 1 and the switch
 | Jump | swaps a beat for another beat from the loop | `sampswap.go` jump |
 | Slow down | a beat plays at half or two thirds speed | `ProbSlow` |
 | Reverse reverb | a beat gets reverb, then plays backwards as a swell | `sampswap.go` rereverb |
+| Chop | a beat is cut into 4 or 8 tiny slices and reshuffled (some backwards), amen-break style | new in RAWR |
+| Snare roll | the loudest hit in a beat repeats faster and louder, 8 hits across the beat | new in RAWR |
 | Sidechain pump | the level ducks on every beat | `raw.sc` sidechain |
 | Reverb | reverb on the whole track | `raw.sc` reverberate (a Freeverb style reverb here) |
 | Tape saturation | warm saturation and a gentle filter | `raw.sc` tapedeck |

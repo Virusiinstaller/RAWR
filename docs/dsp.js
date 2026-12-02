@@ -105,6 +105,51 @@ export function stutter(buf, repeats = 4) {
   return { sampleRate: buf.sampleRate, channels: out };
 }
 
+// Finer chopping, the amen-break way: cut a beat into 4 or 8 tiny slices and
+// play them in a new order. Each slot keeps its own slice about half the time;
+// otherwise it takes a random slice (sometimes backwards), so the beat still
+// feels like itself but gets rearranged. Length is unchanged.
+export function chop(buf, rng, pieces = 4) {
+  const len = length(buf);
+  const n = Math.max(2, pieces);
+  const size = Math.floor(len / n);
+  const cuts = [];
+  for (let i = 0; i < n; i++) cuts.push(declick(slice(buf, i * size, i === n - 1 ? len : (i + 1) * size), 24));
+  const out = buf.channels.map(() => new Float32Array(len));
+  for (let i = 0; i < n; i++) {
+    let c = rng() < 0.5 ? cuts[i] : cuts[Math.floor(rng() * n)];
+    if (rng() < 0.15) c = reverse(c);
+    c.channels.forEach((ch, k) => out[k].set(ch.subarray(0, Math.min(ch.length, len - i * size)), i * size));
+  }
+  return { sampleRate: buf.sampleRate, channels: out };
+}
+
+// Snare roll: take the loudest short hit in the beat and repeat it faster and
+// faster (an eighth-note feel speeding up to 32nds) while it gets louder.
+// Length is unchanged.
+export function roll(buf) {
+  const len = length(buf);
+  const hitLen = Math.max(32, Math.floor(len / 8));
+  const step = Math.max(1, Math.floor(len / 32));
+  let best = 0, bestE = -1;
+  for (let st = 0; st + hitLen <= len; st += step) {
+    let e = 0;
+    for (const c of buf.channels) for (let i = st; i < st + hitLen; i += 4) e += c[i] * c[i];
+    if (e > bestE) { bestE = e; best = st; }
+  }
+  const hit = slice(buf, best, best + hitLen);
+  const times = [0, 0.25, 0.5, 0.625, 0.75, 0.8125, 0.875, 0.9375];
+  const out = buf.channels.map(() => new Float32Array(len));
+  times.forEach((t, k) => {
+    const start = Math.floor(t * len);
+    const next = k < times.length - 1 ? Math.floor(times[k + 1] * len) : len;
+    const h = declick(slice(hit, 0, Math.min(hitLen, next - start)), 24);
+    const g = 0.4 + 0.6 * (k / (times.length - 1));
+    h.channels.forEach((c, ch) => { for (let i = 0; i < c.length; i++) out[ch][start + i] += c[i] * g; });
+  });
+  return { sampleRate: buf.sampleRate, channels: out };
+}
+
 // Join buffers end to end.
 export function concat(bufs, sampleRate, numChannels) {
   const total = bufs.reduce((n, b) => n + length(b), 0);
