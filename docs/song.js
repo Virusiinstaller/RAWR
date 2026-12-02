@@ -1,5 +1,6 @@
 // RAWR web: builds a song from one loop, following the idea of song.go / sampswap.go.
 import * as dsp from "./dsp.js";
+import { applyTransitions } from "./transitions.js";
 
 export const defaults = {
   tempo: 165,        // beats per minute
@@ -69,6 +70,7 @@ export function generate(loop, opts) {
 
 // Full song from a config, like song.go's Generate.
 //   cfg: { tempo, bars, seed, partBars, <default part settings>, tracks: [...] }
+//   cfg.transitions: { enabled, beats, chance, onlyChanges }; track.transitions: ["filter", "mute", ...]
 //   track: { name, structure: "AAB", gain (dB), filterSweep,
 //            pool: ["a.wav", "b.wav"]   // samples to pick from, one per letter
 //            settings: { probStutter, ... }   // applies to every part
@@ -120,7 +122,8 @@ export async function generateSong(cfg, samples, onProgress) {
       if (!fileFor.has(letter) && pool.length) fileFor.set(letter, pool[fileFor.size % pool.length]);
     }
 
-    const pieces = [];
+    let pieces = [];
+    const pieceLetters = [], pieceBars = [], pieceSamples = [];
     letters.forEach((letter, j) => {
       // Each part has its own length when cfg.partBars fits this structure;
       // otherwise the bars are shared equally, as in schollz's song.go.
@@ -142,7 +145,17 @@ export async function generateSong(cfg, samples, onProgress) {
       if (po.filterIn > 0 || po.filterOut > 0) piece = dsp.filterInOut(piece, po.tempo, po.filterIn, po.filterOut);
       if (po.tapedeck) piece = dsp.tapedeck(piece);
       pieces.push(piece);
+      pieceLetters.push(letter); pieceBars.push(bars); pieceSamples.push(sample);
     });
+    // transitions between parts: smooth every join, then add effects at some of them
+    const tr = cfg.transitions;
+    if (tr && tr.enabled && Array.isArray(track.transitions) && track.transitions.length && pieces.length > 1) {
+      pieces = applyTransitions(pieces, pieceLetters, pieceBars, pieceSamples, track.transitions, {
+        tempo: o.tempo, seed: o.seed, trackIndex: ti,
+        beats: tr.beats || 4, chance: tr.chance ?? 0.6, onlyChanges: tr.onlyChanges !== false,
+      });
+    }
+    if (pieces.length > 1) pieces = pieces.map((p) => dsp.declick(p, Math.round(0.008 * sr)));
     let buf = dsp.concat(pieces, sr, 2);
     // track effects, in the order of song.go (then reverb)
     const to = { ...o, ...(track.settings || {}) };

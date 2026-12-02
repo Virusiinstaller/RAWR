@@ -3,27 +3,28 @@ import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
 import { detectBars } from "./detect.js";
+import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
 
 // The first four sections mirror config-example.toml in schollz/raw: one pool of
 // samples per track (folders 0-3), a structure string, and a gain. The effect
 // odds are the example's own values for each track.
 const SECTIONS = [
-  { id: "drums",  label: "Drums",   folder: 0, structure: "ABCDEFG", gain: 0,
+  { id: "drums",  label: "Drums",   folder: 0, transitions: ["stutter", "mute"], structure: "ABCDEFG", gain: 0,
     settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, tapedeck: true } },
   // Bass is not in schollz's example config: an extra RAWR section.
-  { id: "bass",   label: "Bass",    folder: 6, structure: "ABCDEFG", gain: -1.5,
+  { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
     settings: { probStutter: 0.05, sidechain: 0.4, tapedeck: true } },
-  { id: "chords", label: "Chords",  folder: 1, structure: "AACDEFG", gain: -2.5, linked: false,
+  { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: false,
     settings: { probStutter: 0.2 } },
-  { id: "melody", label: "Melody",  folder: 2, structure: "ABCDEFG", gain: -2.5,
+  { id: "melody", label: "Melody",  folder: 2, transitions: ["swell", "tapestop", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, oneWordDelay: true } },
-  { id: "strings", label: "Strings", folder: 3, structure: "ABCDEFG", gain: -2.5,
+  { id: "strings", label: "Strings", folder: 3, transitions: ["filter", "swell", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, probReverse: 0.01, probJump: 0.001, probRereverb: 0.05, oneWordDelay: true } },
   // Vocals and FX are also not in schollz's example config.
-  { id: "vocals", label: "Vocals", folder: 4, structure: "ABCDEFG", gain: -2.5,
+  { id: "vocals", label: "Vocals", folder: 4, transitions: ["tail", "swell", "stutter", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, oneWordDelay: true, reverb: 0.15 } },
-  { id: "fx", label: "FX", folder: 5, structure: "ABCDEFG", gain: -2.5,
+  { id: "fx", label: "FX", folder: 5, transitions: ["riser", "swell"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03, probRereverb: 0.05, reverb: 0.25 } },
 ];
 
@@ -106,6 +107,11 @@ for (const s of SECTIONS) {
     <details class="fx">
       <summary>Effects</summary>
       <div id="fx-${s.id}"></div>
+    </details>
+    <details class="fx">
+      <summary>Transitions</summary>
+      <p class="hint">What this section may do where one part changes to the next.</p>
+      <div id="tr-${s.id}"></div>
     </details>`;
   $("sections").appendChild(el);
   $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
@@ -115,6 +121,7 @@ for (const s of SECTIONS) {
   });
   $(`link-${s.id}`).addEventListener("click", () => setLinked(s, !s.linked));
   buildEffects(s);
+  buildTransitions(s);
   $(`rand-${s.id}`).addEventListener("click", () => {
     $(`structure-${s.id}`).value = randomStructure();
     refresh(s);
@@ -259,6 +266,21 @@ $("randomLengths").addEventListener("click", () => {
   renderPartLengths();
 });
 
+// Which kinds of transition one section may use. They write into s.transitions.
+function buildTransitions(s) {
+  const box = $(`tr-${s.id}`);
+  for (const k of KINDS) {
+    const label = document.createElement("label");
+    label.className = "check";
+    label.innerHTML = `<input type="checkbox" ${s.transitions.includes(k.key) ? "checked" : ""}> ${k.label}`;
+    label.querySelector("input").addEventListener("change", (e) => {
+      s.transitions = s.transitions.filter((x) => x !== k.key);
+      if (e.target.checked) s.transitions.push(k.key);
+    });
+    box.appendChild(label);
+  }
+}
+
 // Link or unlink a section from the master structure.
 function setLinked(s, linked) {
   s.linked = linked;
@@ -363,6 +385,7 @@ function buildConfig() {
     gain: Number($(`gain-${s.id}`).value) || 0,
     pool: files[s.id].map((n) => `${s.id}/${n}`),
     settings: sectionSettings(s),
+    transitions: s.transitions,
   }));
   return {
     tempo: Number($("tempo").value),
@@ -370,6 +393,12 @@ function buildConfig() {
     partBars: partLengths.slice(),
     loopBars: Number($("loopBars").value),
     autoBars: autoBars(),
+    transitions: {
+      enabled: $("trOn").checked,
+      beats: Number($("trBeats").value),
+      chance: Number($("trChance").value),
+      onlyChanges: $("trOnly").checked,
+    },
     seed: Number($("seed").value),
     tapestop: Number($("tapestop").value) || 0,
     tracks,
@@ -486,6 +515,8 @@ $("autoBars").addEventListener("change", () => {
   for (const s of SECTIONS) refresh(s);
 });
 updateLoopPlaceholders();
+
+$("trChance").addEventListener("input", () => { $("trChanceOut").textContent = Number($("trChance").value).toFixed(2); });
 
 $("songname").value = randomSongName();
 $("randomName").addEventListener("click", () => { $("songname").value = randomSongName(); });
