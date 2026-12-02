@@ -12,19 +12,19 @@ import { describe, randomStructure } from "./structures.js";
 // odds are the example's own values for each track.
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, transitions: ["stutter", "mute"], structure: "ABCDEFG", gain: 0,
-    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapedeck: true } },
+    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapestop: 1, tapedeck: true } },
   // Bass is not in schollz's example config: an extra RAWR section.
   { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
     settings: { probStutter: 0.05, sidechain: 0.4, tapedeck: true } },
   { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: false,
-    settings: { probStutter: 0.2 } },
+    settings: { probStutter: 0.1 } },
   { id: "melody", label: "Melody",  folder: 2, transitions: ["swell", "tapestop", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.1, oneWordDelay: true } },
+    settings: { probStutter: 0.1, tapestop: 1, oneWordDelay: true } },
   { id: "strings", label: "Strings", folder: 3, transitions: ["filter", "swell", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, probReverse: 0.01, probJump: 0.001, probRereverb: 0.05, oneWordDelay: true } },
   // Vocals and FX are also not in schollz's example config.
   { id: "vocals", label: "Vocals", folder: 4, transitions: ["tail", "swell", "stutter", "stagger"], structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, oneWordDelay: true, reverb: 0.15 } },
+    settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, tapestop: 1, oneWordDelay: true, reverb: 0.15 } },
   { id: "fx", label: "FX", folder: 5, transitions: ["riser", "swell"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03, probRereverb: 0.05, reverb: 0.25 } },
 ];
@@ -32,11 +32,11 @@ const SECTIONS = [
 // The effects each section can use. Sliders are 0 to 1: the chance per beat,
 // or how much for sidechain and reverb. The first six names come from schollz/raw.
 const EFFECTS = [
-  { key: "probStutter",  label: "Stutter" },
+  { key: "probStutter",  label: "Stutter", cap: { bass: 0.1, chords: 0.1, strings: 0.1 } },
   { key: "probReverse",  label: "Reverse", not: ["bass"] },
-  { key: "probPitch",    label: "Pitch jump" },
-  { key: "probJump",     label: "Jump (swap a beat)" },
-  { key: "probSlow",     label: "Slow down" },
+  { key: "probPitch",    label: "Pitch jump", not: ["bass"] },
+  { key: "probJump",     label: "Jump (swap a beat)", not: ["chords", "strings"] },
+  { key: "probSlow",     label: "Slow down", not: ["bass"] },
   { key: "probRereverb", label: "Reverse reverb", not: ["bass"] },
   { key: "probChop",     label: "Chop (reshuffle a beat)", only: ["drums", "vocals", "melody"] },
   { key: "probRoll",     label: "Snare roll", only: ["drums"] },
@@ -44,9 +44,10 @@ const EFFECTS = [
   { key: "reverb",       label: "Reverb", not: ["drums", "bass"] },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
   { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: ["drums"] },
-  { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1, not: ["bass"] },
+  { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1, not: ["bass", "chords", "strings"] },
   { key: "toggle",       label: "Random mutes per track",    max: 8, step: 1 },
   { key: "toggleFilter", label: "Random filter dips per track", max: 8, step: 1 },
+  { key: "tapestop",     label: "Tape stops per track", max: 4, step: 1, only: ["drums", "melody", "vocals"] },
 ];
 // An effect lists the sections it suits (only) or the ones it does not (not).
 const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.not.includes(s.id));
@@ -141,7 +142,7 @@ function buildEffects(s) {
   for (const fx of EFFECTS) {
     if (!fits(fx, s)) continue; // some effects do not suit some sounds
     const label = document.createElement("label");
-    const max = fx.max || 1, step = fx.step || 0.01;
+    const max = (fx.cap && fx.cap[s.id]) || fx.max || 1, step = fx.step || 0.01;
     const show = (v) => (step >= 1 ? String(v) : Number(v).toFixed(2));
     const val = s.settings[fx.key] || 0;
     label.innerHTML = `${fx.label} <output>${show(val)}</output>
@@ -397,7 +398,11 @@ function sectionSettings(s) {
   const own = Number($(`loopbars-${s.id}`).value);
   // leave out anything that does not suit this sound, whatever it was set to
   const st = {};
-  for (const fx of [...EFFECTS, ...SWITCHES]) if (fits(fx, s) && s.settings[fx.key] !== undefined) st[fx.key] = s.settings[fx.key];
+  for (const fx of [...EFFECTS, ...SWITCHES]) {
+    if (!fits(fx, s) || s.settings[fx.key] === undefined) continue;
+    const cap = fx.cap && fx.cap[s.id];
+    st[fx.key] = cap && typeof s.settings[fx.key] === "number" ? Math.min(s.settings[fx.key], cap) : s.settings[fx.key];
+  }
   for (const k of Object.keys(s.settings)) if (![...EFFECTS, ...SWITCHES].some((f) => f.key === k)) st[k] = s.settings[k];
   return own > 0 ? { ...st, loopBars: own } : st;
 }
@@ -426,7 +431,6 @@ function buildConfig() {
       onlyChanges: $("trOnly").checked,
     },
     seed: Number($("seed").value),
-    tapestop: Number($("tapestop").value) || 0,
     tracks,
   };
 }
