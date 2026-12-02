@@ -25,6 +25,12 @@
       <label>Tape stops per track<input type="number" id="tapestop" value="1" min="0" max="16" step="1"></label>
     </div>
     <p class="length" id="length"></p>
+    <dl class="help">
+      <dt>Bars in each sample</dt>
+      <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. If it is wrong, loops play too fast or too slow (and a little higher or lower in pitch). This applies to every section, so use samples of the same length.</dd>
+      <dt>Seed and Random seed</dt>
+      <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
+    </dl>
   </details>
 
   <section class="card master">
