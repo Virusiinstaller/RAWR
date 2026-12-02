@@ -1,6 +1,7 @@
 // RAWR web: builds a song from one loop, following the idea of song.go / sampswap.go.
 import * as dsp from "./dsp.js";
 import { applyTransitions } from "./transitions.js";
+import { loudness, peak, levelGains } from "./level.js";
 
 export const defaults = {
   tempo: 165,        // beats per minute
@@ -84,10 +85,26 @@ export async function generateSong(cfg, samples, onProgress) {
   if (!Array.isArray(cfg.tracks) || cfg.tracks.length === 0) throw new Error("Config has no tracks.");
   if (samples.size === 0) throw new Error("Load at least one sample first.");
   const sr = samples.values().next().value.sampleRate;
+  // Auto-level: match every sample to its section's median loudness.
+  const levelOf = new Map();
+  if (cfg.autoLevel !== false) {
+    for (const track of cfg.tracks) {
+      const items = [];
+      for (const name of Array.isArray(track.pool) ? track.pool : []) {
+        const b = samples.get(name);
+        if (!b) continue;
+        if (b.loudness === undefined) { b.loudness = loudness(b); b.peak = peak(b); }
+        items.push({ name, loudness: b.loudness, peak: b.peak });
+      }
+      for (const [n, v] of levelGains(items)) levelOf.set(n, v.gain);
+    }
+  }
   const lookup = (name) => {
     const b = samples.get(name);
     if (!b) throw new Error(`Sample "${name}" is not loaded.`);
-    const out = dsp.toStereo(dsp.convertRate(b, sr));
+    let out = dsp.toStereo(dsp.convertRate(b, sr));
+    const g = levelOf.get(name);
+    if (g && g !== 1) out = dsp.gain(out, g);
     return { ...out, detectedBars: b.detectedBars };
   };
 

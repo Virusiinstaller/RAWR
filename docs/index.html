@@ -24,6 +24,7 @@
       <label>Tape stops per track<input type="number" id="tapestop" value="1" min="0" max="16" step="1"></label>
     </div>
     <label class="check auto"><input type="checkbox" id="autoBars" checked> Detect bars in each sample automatically</label>
+    <label class="check auto"><input type="checkbox" id="autoLevel" checked> Auto-level samples within each section</label>
 
     <h3>Transitions between parts</h3>
     <label class="check auto"><input type="checkbox" id="trOn" checked> Add transitions where one part changes to the next</label>
@@ -93,6 +94,8 @@
       <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. With <strong>Detect bars automatically</strong> ticked, RAWR works it out for each file (it uses a tempo in the file name such as <code>bpm120</code>, or else the length of the sound, as schollz's raw does) and shows it next to the file name. It says nothing if it can't tell, and one-bar loops are easy to get wrong. Type a number in a section's card to override it for that section. If it can't tell and nothing is typed, 2 bars is used. If the bars are wrong, loops play too fast or too slow (and a little higher or lower in pitch).</dd>
       <dt>Transitions between parts</dt>
       <dd>Where one part ends and the next begins, a section can add something so the change isn't sudden: a filter closing, a stutter build-up, a reverse swell, a tape stop, a mute gap, a reverb tail spilling into the next part, a riser, or a late entry. <strong>How long</strong> is how much of the end of a part is used. <strong>How often</strong> is the chance that a change gets one; the seed decides which changes, and each section picks its own kind from the ones ticked in its Transitions list. Every join is also smoothed with a very short fade.</dd>
+      <dt>Auto-level samples</dt>
+      <dd>Measures how loud each sample is (using a perceived-loudness scale, LUFS) and nudges the quiet or loud ones towards the typical level of the other samples in the <em>same</em> section, so one quiet vocal or hot drum loop doesn't stick out. Sections are not matched to each other; use the section volume for that. Boosts are limited to 15 dB and never push a sample into clipping. The dB shown on a sample is how much it will be changed.</dd>
       <dt>Seed and Random seed</dt>
       <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
     </dl>
