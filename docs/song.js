@@ -19,6 +19,7 @@ export const defaults = {
   sidechain: 0,      // 0-1, how much the level ducks on every beat
   filterIn: 0,       // beats for the low-pass to open at the start of a part
   filterOut: 0,      // beats for it to close at the end of a part
+  keepPitch: false,  // fit loops to the tempo by time-stretching, so their pitch stays
   tapedeck: false,   // tape saturation
   oneWordDelay: false, // echoes fill the gaps
   reverb: 0,         // 0-1 reverb on the whole track
@@ -30,6 +31,15 @@ export const defaults = {
   filterSweep: true, // low-pass opens up across the song
 };
 
+// The same sample is often fitted to the same length for several parts, so remember the result.
+const stretchMemo = new WeakMap();
+function stretchCached(loop, len) {
+  let m = stretchMemo.get(loop);
+  if (!m) stretchMemo.set(loop, (m = new Map()));
+  if (!m.has(len)) m.set(len, dsp.stretch(loop, len));
+  return m.get(len);
+}
+
 // Render `o.bars` bars from one loop: retime, cut into beats, randomly edit.
 // No sweep or normalizing here, so the result can be mixed with other tracks.
 export function renderBeats(loop, o, rng) {
@@ -39,7 +49,8 @@ export function renderBeats(loop, o, rng) {
   // 1. Retime the loop so it lasts loopBars bars at the chosen tempo.
   const beatLen = Math.round((60 / o.tempo) * sr);
   const loopBeats = Math.max(1, Math.round(o.loopBars * 4));
-  const fitted = dsp.resample(loop, beatLen * loopBeats);
+  // keepPitch: stretch in time (pitch stays); otherwise resample like the original (pitch follows speed)
+  const fitted = o.keepPitch ? stretchCached(loop, beatLen * loopBeats) : dsp.resample(loop, beatLen * loopBeats);
 
   // 2. Cut the loop into one-beat slices.
   const slices = [];
