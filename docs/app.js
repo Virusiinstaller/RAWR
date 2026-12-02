@@ -40,7 +40,7 @@ const EFFECTS = [
   { key: "sidechain",    label: "Sidechain pump" },
   { key: "reverb",       label: "Reverb" },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
-  { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1 },
+  { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: "drums" }, // Drums only
   { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1 },
   { key: "toggle",       label: "Random mutes per track",    max: 8, step: 1 },
   { key: "toggleFilter", label: "Random filter dips per track", max: 8, step: 1 },
@@ -132,6 +132,7 @@ for (const s of SECTIONS) {
 function buildEffects(s) {
   const box = $(`fx-${s.id}`);
   for (const fx of EFFECTS) {
+    if (fx.only && fx.only !== s.id) continue; // some effects belong to one section
     const label = document.createElement("label");
     const max = fx.max || 1, step = fx.step || 0.01;
     const show = (v) => (step >= 1 ? String(v) : Number(v).toFixed(2));

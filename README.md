@@ -93,7 +93,7 @@ Each section has an **Effects** panel. The sliders go from 0 to 1 and the switch
 | Bitcrush bursts | now and then the sound is crunched (lower sample rate, 8 bits) for a second or two | `raw.sc` bitcrush |
 | Random mutes | the sound drops out for 2 to 32 beats, with a fade out and in | `raw.sc` toggle |
 | Random filter dips | the sound goes dull (down to 100 Hz) for 16 to 32 beats, with a ramp in and out | `raw.sc` togglefilter |
-| Synth kick | a synthesised kick on 1 to 4 hits per bar, and the track ducks under it | `raw.sc` kick |
+| Synth kick (Drums only) | a synthesised kick on 1 to 4 hits per bar, and the drums duck under it | `raw.sc` kick |
 
 The slider chances are rolled for every beat, and the same seed gives the same result. The web versions are simpler and will not sound identical to the SuperCollider ones.
 
