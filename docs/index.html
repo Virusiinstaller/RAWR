@@ -86,8 +86,8 @@
     <button id="download-zip">Download all stems (zip)</button>
   </section>
 
-  <section class="card helpbox">
-    <h2>What the settings mean</h2>
+  <details class="card sec helpbox">
+    <summary><h2>What the settings mean</h2></summary>
     <dl class="help">
       <dt>Bars in each sample</dt>
       <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. With <strong>Detect bars automatically</strong> ticked, RAWR works it out for each file (it uses a tempo in the file name such as <code>bpm120</code>, or else the length of the sound, as schollz's raw does) and shows it next to the file name. It says nothing if it can't tell, and one-bar loops are easy to get wrong. Type a number in a section's card to override it for that section. If it can't tell and nothing is typed, 2 bars is used. If the bars are wrong, loops play too fast or too slow (and a little higher or lower in pitch).</dd>
@@ -96,7 +96,7 @@
       <dt>Seed and Random seed</dt>
       <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
     </dl>
-  </section>
+  </details>
 </main>
 <script type="module" src="app.js"></script>
 </body>
