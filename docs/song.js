@@ -18,6 +18,10 @@ export const defaults = {
   tapedeck: false,   // tape saturation
   oneWordDelay: false, // echoes fill the gaps
   reverb: 0,         // 0-1 reverb on the whole track
+  bitcrush: 0,       // how many bitcrush bursts per track
+  toggle: 0,         // how many random dropouts per track
+  toggleFilter: 0,   // how many random filter dips per track
+  kick: 0,           // synth kick hits per bar (0 = none)
   tapestop: 0,       // how many tape stops per track
   filterSweep: true, // low-pass opens up across the song
 };
@@ -81,7 +85,8 @@ export async function generateSong(cfg, samples, onProgress) {
   const lookup = (name) => {
     const b = samples.get(name);
     if (!b) throw new Error(`Sample "${name}" is not loaded.`);
-    return dsp.toStereo(dsp.convertRate(b, sr));
+    const out = dsp.toStereo(dsp.convertRate(b, sr));
+    return { ...out, detectedBars: b.detectedBars };
   };
 
   // partBars: bars for each part (position) of the structure, e.g. [8, 16, 8, ...]
@@ -127,7 +132,11 @@ export async function generateSong(cfg, samples, onProgress) {
       const sampleName = p.sample || fileFor.get(letter) || track.sample;
       if (!sampleName) throw new Error(`Track "${track.name}" has no sample for part "${letter}".`);
       const po = { ...o, ...(track.settings || {}), ...stripNames(p), bars };
-      let piece = renderBeats(lookup(sampleName), po, rng);
+      const sample = lookup(sampleName);
+      // sample length in bars: typed for the section or part, else detected, else the default
+      const typed = p.loopBars ?? (track.settings || {}).loopBars;
+      po.loopBars = typed ?? (cfg.autoBars === false ? undefined : sample.detectedBars) ?? o.loopBars;
+      let piece = renderBeats(sample, po, rng);
       // part effects, in the order of sampswap.go
       if (po.sidechain > 0) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
       if (po.filterIn > 0 || po.filterOut > 0) piece = dsp.filterInOut(piece, po.tempo, po.filterIn, po.filterOut);
@@ -138,8 +147,12 @@ export async function generateSong(cfg, samples, onProgress) {
     // track effects, in the order of song.go (then reverb)
     const to = { ...o, ...(track.settings || {}) };
     if (to.oneWordDelay) buf = dsp.oneWordDelay(buf, o.tempo);
+    if (to.toggle > 0) buf = dsp.toggle(buf, o.tempo, rng, to.toggle);
+    if (to.toggleFilter > 0) buf = dsp.toggleFilter(buf, o.tempo, rng, to.toggleFilter);
     if (to.tapestop > 0) buf = dsp.tapestop(buf, o.tempo, rng, to.tapestop);
+    if (to.bitcrush > 0) buf = dsp.bitcrush(buf, rng, to.bitcrush);
     if (to.reverb > 0) buf = dsp.reverb(buf, to.reverb);
+    if (to.kick > 0) buf = dsp.kick(buf, o.tempo, rng, to.kick);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }

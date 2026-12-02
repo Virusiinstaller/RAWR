@@ -436,3 +436,152 @@ export function oneWordDelay(buf, tempo) {
     return out;
   });
 }
+
+// ---------------------------------------------------------------------------
+// More effects from raw.sc: bitcrush, toggle, togglefilter and the kick synth.
+// ---------------------------------------------------------------------------
+
+// How many events to run for a "times" setting (2.5 means 2, plus a 50% chance of a third).
+function eventCount(times, rng) {
+  return Math.floor(times) + (rng() < times - Math.floor(times) ? 1 : 0);
+}
+
+// Bitcrush: now and then the sound is crunched (lower sample rate, 8 bits, filtered)
+// for a second or two, easing in and out. times = how many bursts in the track.
+export function bitcrush(buf, rng, times = 1) {
+  const sr = buf.sampleRate;
+  const len = length(buf);
+  const events = eventCount(times, rng);
+  if (!events) return buf;
+  const holdRate = [3000, 4000, 6000, 8000][Math.floor(rng() * 4)];
+  const step = sr / holdRate;
+  const aLp = 1 - Math.exp((-2 * Math.PI * 2000) / sr);
+  const aHp = Math.exp((-2 * Math.PI * 100) / sr);
+  const crushed = buf.channels.map((c) => {
+    const out = new Float32Array(len);
+    let held = 0, lp1 = 0, lp2 = 0, hpIn = 0, hpOut = 0;
+    for (let i = 0; i < len; i++) {
+      if (i % Math.max(1, Math.round(step)) === 0) held = Math.round(c[i] * 127) / 127; // 8 bits
+      lp1 += aLp * (held - lp1);
+      lp2 += aLp * (lp1 - lp2);
+      hpOut = aHp * (hpOut + lp2 - hpIn);
+      hpIn = lp2;
+      out[i] = hpOut * 1.5;
+    }
+    return out;
+  });
+  // how much crushed sound to blend in at each sample
+  const amount = new Float32Array(len);
+  for (let e = 0; e < events; e++) {
+    const ts = [0.5, 0.75, 1, 1.25, 1.5, 1.75][Math.floor(rng() * 6)];
+    const total = Math.min(len, Math.round(1.5 * ts * sr));
+    const start = Math.floor(rng() * (len - total + 1));
+    const att = [1.5, 2, 3, 4][Math.floor(rng() * 4)];
+    const rel = [2, 3, 4, 6][Math.floor(rng() * 4)];
+    for (let i = 0; i < total; i++) {
+      const p = i / total;
+      let env;
+      if (p < 1 / 3) env = Math.pow(p * 3, 1 / att);
+      else if (p < 2 / 3) env = 1;
+      else env = Math.pow((1 - p) * 3, 1 / rel);
+      if (env > amount[start + i]) amount[start + i] = env;
+    }
+  }
+  return mapChannels(buf, (c, ch) => {
+    const out = new Float32Array(len);
+    for (let i = 0; i < len; i++) out[i] = c[i] * (1 - amount[i]) + crushed[ch][i] * amount[i];
+    return out;
+  });
+}
+
+// Toggle: random dropouts. The sound fades out, stays silent, and fades back in.
+// Lasts 2 to 32 beats each, starting on a bar. times = how many in the track.
+export function toggle(buf, tempo, rng, times = 1) {
+  const sr = buf.sampleRate;
+  const len = length(buf);
+  const beat = (60 / tempo) * sr;
+  const totalBars = Math.floor(len / (4 * beat));
+  const events = eventCount(times, rng);
+  if (!events || totalBars < 1) return buf;
+  const gain = new Float32Array(len).fill(1);
+  const lengths = [2, 4, 8, 12, 16, 24, 32];
+  for (let e = 0; e < events; e++) {
+    const L = Math.round(lengths[Math.floor(rng() * lengths.length)] * beat);
+    const start = Math.round(Math.floor(rng() * totalBars) * 4 * beat);
+    const fade = L / 12;
+    for (let i = 0; i < L && start + i < len; i++) {
+      const env = i < fade ? i / fade : i > L - fade ? (L - i) / fade : 1; // 1 = muted
+      gain[start + i] = Math.min(gain[start + i], 1 - env);
+    }
+  }
+  return mapChannels(buf, (c) => c.map((v, i) => v * gain[i]));
+}
+
+// Toggle filter: random low-pass dips. The sound goes dull (down to 100 Hz) for the
+// middle third of a 16, 24 or 32 beat stretch, with a ramp in and out.
+export function toggleFilter(buf, tempo, rng, times = 1) {
+  const sr = buf.sampleRate;
+  const len = length(buf);
+  const beat = (60 / tempo) * sr;
+  const totalBars = Math.floor(len / (4 * beat));
+  const events = eventCount(times, rng);
+  if (!events || totalBars < 1) return buf;
+  const dip = new Float32Array(len); // 0 = open, 1 = fully dull
+  const lengths = [16, 24, 32];
+  for (let e = 0; e < events; e++) {
+    const L = Math.round(lengths[Math.floor(rng() * lengths.length)] * beat);
+    const start = Math.round(Math.floor(rng() * totalBars) * 4 * beat);
+    for (let i = 0; i < L && start + i < len; i++) {
+      const p = i / L;
+      const env = p < 1 / 3 ? p * 3 : p < 2 / 3 ? 1 : (1 - p) * 3;
+      if (env > dip[start + i]) dip[start + i] = env;
+    }
+  }
+  return mapChannels(buf, (c) => {
+    const out = new Float32Array(len);
+    let y1 = 0, y2 = 0;
+    for (let i = 0; i < len; i++) {
+      const f = 100 * Math.pow(200, 1 - dip[i]); // 100 Hz when dull, 20 kHz when open
+      if (f >= 19900) { y1 = y2 = c[i]; out[i] = c[i]; continue; }
+      const a = 1 - Math.exp((-2 * Math.PI * f) / sr);
+      y1 += a * (c[i] - y1);
+      y2 += a * (y1 - y2);
+      out[i] = y2;
+    }
+    return out;
+  });
+}
+
+// Synth kick: a sine that drops in pitch, with a short decay. hitsPerBar of 4 is
+// four on the floor. The track ducks under each kick, like the sidechain in raw.sc.
+export function kick(buf, tempo, rng, hitsPerBar = 4, duck = 0.5) {
+  const sr = buf.sampleRate;
+  const len = length(buf);
+  const beat = (60 / tempo) * sr;
+  const hits = Math.max(1, Math.min(8, Math.round(hitsPerBar)));
+  const barLen = 4 * beat;
+  const base = 440 * Math.pow(2, (28 - 69) / 12); // MIDI note 28, about 41 Hz, as in raw.sc
+  const kickSig = new Float32Array(len);
+  const gain = new Float32Array(len).fill(1);
+  for (let bar = 0; (bar + 1) * barLen <= len + barLen / 2; bar++) {
+    for (let h = 0; h < hits; h++) {
+      const start = Math.round(bar * barLen + (h * barLen) / hits);
+      if (start >= len) continue;
+      const decay = 0.3 + rng() * 0.2;    // seconds
+      const drop = 0.03 + rng() * 0.03;   // how fast the pitch falls
+      const top = base * (3 + rng() * 2); // starting pitch
+      const n = Math.min(len - start, Math.round(0.8 * sr));
+      let phase = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const f = base + (top - base) * Math.exp(-t / drop);
+        phase += (2 * Math.PI * f) / sr;
+        const env = Math.exp(-t / decay) * Math.min(1, t / 0.003);
+        kickSig[start + i] += Math.tanh(1.6 * Math.sin(phase)) * env * 0.7;
+        const d = duck * Math.exp(-t / 0.14) * Math.min(1, t / 0.005);
+        gain[start + i] = Math.min(gain[start + i], 1 - d);
+      }
+    }
+  }
+  return mapChannels(buf, (c) => c.map((v, i) => v * gain[i] + kickSig[i]));
+}
