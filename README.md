@@ -42,6 +42,11 @@ A structure has up to 7 parts, written with the letters A to G (A is part 1, G i
 
 Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/wiki/Song_structure), [Wikipedia: Musical form](https://en.wikipedia.org/wiki/Musical_form), [Wikipedia: Through-composed music](https://en.wikipedia.org/wiki/Through-composed_music), [Ableton: Common Forms](https://makingmusic.ableton.com/common-forms-1-elements-of-song-form), [MasterClass: common song structures](https://www.masterclass.com/articles/songwriting-101-learn-common-song-structures), [Music Gateway: song structures](https://www.musicgateway.com/blog/how-to/the-complete-guide-to-song-structures), [Musical-U: song forms](https://www.musical-u.com/learn/anatomy-of-a-song-the-three-most-common-song-forms/), [Backstage: song structures](https://www.backstage.com/magazine/article/song-structures-explained-79605/), [TrueFire: song structures](https://blog.truefire.com/?p=19547), [Unison: EDM song structure](https://unison.audio/edm-song-structure/), [Mixed In Key: arranging a dance track](https://mixedinkey.com/captain-plugins/wiki/how-to-arrange-a-dance-music-track/) and [MusicRadar: loop to track](https://www.musicradar.com/tutorials/music-production-tutorials/how-to-make-a-loop-into-a-fully-fledged-track). I trimmed or adapted some of these to fit seven parts.
 
+## settings explained
+
+- **Bars in each sample:** how many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is 2, a 4-bar chord loop is 4. If it is wrong, loops play too fast or too slow (and a little higher or lower in pitch). It applies to every section, so use samples of the same length.
+- **Seed and Random seed:** the seed is a number that decides every random choice, such as which sample each part gets and which beats are stuttered or reversed. The same seed with the same samples and settings gives the same song every time. Random seed picks a new number, which gives a different song. The random structure, lengths and name buttons do not use the seed.
+
 ## part lengths
 
 In schollz's original, the song's bars are shared equally between the letters of a structure, so every part is the same length. RAWR lets you set the length of each part:
