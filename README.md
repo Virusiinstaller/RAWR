@@ -85,9 +85,9 @@ Not every effect suits every sound, so a section only shows the ones that fit it
 |---|---|---|
 | Stutter | repeats a small piece of a beat 4 or 8 times | `sampswap.go` stutter |
 | Reverse | plays a beat backwards | `sampswap.go` reverse |
-| Pitch jump | a beat goes up or down an octave | `sampswap.go` pitch |
+| Pitch jump | a beat goes up or down an octave (going up, the shorter beat repeats to fill the time rather than leaving a gap; going down plays the first half) | `sampswap.go` pitch |
 | Jump | swaps a beat for another beat from the loop | `sampswap.go` jump |
-| Slow down | a beat plays at half or two thirds speed | `ProbSlow` |
+| Slow down | tape wind-down: the whole beat plays in its own time, starting a little fast and ending at half or two thirds speed (RAWR plays all of it; the original cuts the second half off) | `ProbSlow` |
 | Reverse reverb | a beat gets reverb, then plays backwards as a swell | `sampswap.go` rereverb |
 | Chop | a beat is cut into 4 or 8 tiny slices and reshuffled (some backwards), amen-break style | new in RAWR |
 | Snare roll | the loudest hit in a beat repeats faster and louder, 8 hits across the beat | new in RAWR |
