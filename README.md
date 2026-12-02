@@ -44,7 +44,7 @@ Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/
 
 ## settings explained
 
-- **Bars in each sample:** how many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is 2, a 4-bar chord loop is 4. If it is wrong, loops play too fast or too slow (and a little higher or lower in pitch). It applies to every section, so use samples of the same length.
+- **Bars in each sample:** how many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is 2, a 4-bar chord loop is 4. If it is wrong, loops play too fast or too slow (and a little higher or lower in pitch). The box in the song settings is the default for every section. A section whose loops are a different length (long vocals or FX, say) can have its own number in its card, or leave it blank to use the default. Use samples of the same length within a section.
 - **Seed and Random seed:** the seed is a number that decides every random choice, such as which sample each part gets and which beats are stuttered or reversed. The same seed with the same samples and settings gives the same song every time. Random seed picks a new number, which gives a different song. The random structure, lengths and name buttons do not use the seed.
 
 ## part lengths
