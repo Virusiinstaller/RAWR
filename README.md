@@ -56,6 +56,23 @@ In schollz's original, the song's bars are shared equally between the letters of
 - **Even split** resets the parts to equal lengths, and **Randomise lengths** picks a mix of short and long parts that adds up to about the same number of bars.
 - Every section whose structure has the same number of parts as the master uses these lengths, so the sections stay in time. A section with a different number of parts splits the total bars equally, as in the original.
 
+## transitions
+
+In schollz's original, one part simply stops and the next starts. RAWR can soften the change. In the song settings, **Transitions between parts** has **How long** (1, 2, 4 or 8 beats at the end of a part), **How often** (the chance a change gets one) and **Only when the part changes** (skips A to A). Each section has a **Transitions** list of what it may do:
+
+| transition | what happens |
+|---|---|
+| Filter closes | the sound gets duller over the last beats |
+| Stutter build-up | repeats get shorter and faster, 2, 4, 8 then 16 |
+| Reverse swell | the part slides into a backwards reverb that swells into the change |
+| Tape stop | the tape slows to a halt and fades out |
+| Mute gap | the last half of the window drops out (all of it for a 1 beat window) |
+| Reverb tail into next part | reverb of what was playing rings on into the start of the next part |
+| Riser | a reversed, stretched piece of the sample rises in pitch and brightness |
+| Late entry in next part | the section stays quiet for the first beats of the next part, then comes in |
+
+The seed and the bar where the change falls decide whether a change gets a transition, so sections that change at the same bar agree. Each section then picks its own kind from the ones ticked. A mute gap also carries a reverb tail if Reverb tail is ticked too. Every join between parts is also smoothed with a very short (8 ms) fade, with or without transitions. Starting ticks: Drums stutter and mute, Bass mute and filter, Chords filter, swell and tail, Melody and Strings swell, tape stop or filter, tail and late entry, Vocals tail, swell, stutter and late entry, FX riser and swell. These are new in RAWR and not in schollz's raw.
+
 ## effects
 
 Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Bass, Vocals and FX are my own guesses (bass gets a light sidechain pump and tape saturation).

@@ -88,3 +88,8 @@ input#songname { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1
 label.wide { margin: 4px 0 10px; }
 label.wide input { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1c; color: #eee; border: 1px solid #333; border-radius: 8px; font-size: 1rem; }
 .check.auto { margin: 10px 0 0; font-size: 0.9rem; }
+select#trBeats { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1c; color: #eee; border: 1px solid #333; border-radius: 8px; font-size: 1rem; }
+#trChance { width: 100%; margin: 10px 0 0; }
+#trChanceOut { float: right; color: #888; }
+details h3 { margin: 16px 0 4px; font-size: 1rem; }
+.hint { margin: 4px 0 6px; color: #888; font-size: 0.8rem; }
