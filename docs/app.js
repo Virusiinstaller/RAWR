@@ -10,13 +10,16 @@ import { describe, randomStructure } from "./structures.js";
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, structure: "ABCDEFG", gain: 0,
     settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, tapedeck: true } },
+  // Bass is not in schollz's example config: an extra RAWR section.
+  { id: "bass",   label: "Bass",    folder: 6, structure: "ABCDEFG", gain: -1.5,
+    settings: { probStutter: 0.05, sidechain: 0.4, tapedeck: true } },
   { id: "chords", label: "Chords",  folder: 1, structure: "AACDEFG", gain: -2.5, linked: false,
     settings: { probStutter: 0.2 } },
   { id: "melody", label: "Melody",  folder: 2, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, oneWordDelay: true } },
   { id: "strings", label: "Strings", folder: 3, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, probReverse: 0.01, probJump: 0.001, probRereverb: 0.05, oneWordDelay: true } },
-  // Vocals and FX are not in schollz's example config: extra RAWR sections.
+  // Vocals and FX are also not in schollz's example config.
   { id: "vocals", label: "Vocals", folder: 4, structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, oneWordDelay: true, reverb: 0.15 } },
   { id: "fx", label: "FX", folder: 5, structure: "ABCDEFG", gain: -2.5,
