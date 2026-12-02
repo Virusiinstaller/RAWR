@@ -2,6 +2,7 @@ import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
+import { detectBars } from "./detect.js";
 import { describe, randomStructure } from "./structures.js";
 
 // The first four sections mirror config-example.toml in schollz/raw: one pool of
@@ -37,6 +38,11 @@ const EFFECTS = [
   { key: "probRereverb", label: "Reverse reverb" },
   { key: "sidechain",    label: "Sidechain pump" },
   { key: "reverb",       label: "Reverb" },
+  // These count how many happen (whole numbers), not a chance from 0 to 1.
+  { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1 },
+  { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1 },
+  { key: "toggle",       label: "Random mutes per track",    max: 8, step: 1 },
+  { key: "toggleFilter", label: "Random filter dips per track", max: 8, step: 1 },
 ];
 const SWITCHES = [
   { key: "tapedeck",     label: "Tape saturation" },
@@ -62,6 +68,7 @@ function getCtx() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   return ctx;
 }
+const autoBars = () => $("autoBars").checked;
 const neededCount = (structure) => new Set(structure.split("")).size;
 
 // The structure a section really uses: the master's, or its own when unlinked.
@@ -119,14 +126,16 @@ function buildEffects(s) {
   const box = $(`fx-${s.id}`);
   for (const fx of EFFECTS) {
     const label = document.createElement("label");
+    const max = fx.max || 1, step = fx.step || 0.01;
+    const show = (v) => (step >= 1 ? String(v) : Number(v).toFixed(2));
     const val = s.settings[fx.key] || 0;
-    label.innerHTML = `${fx.label} <output>${val.toFixed(2)}</output>
-      <input type="range" min="0" max="1" step="0.01" value="${val}">`;
+    label.innerHTML = `${fx.label} <output>${show(val)}</output>
+      <input type="range" min="0" max="${max}" step="${step}" value="${val}">`;
     const range = label.querySelector("input");
     const out = label.querySelector("output");
     range.addEventListener("input", () => {
       s.settings[fx.key] = Number(range.value);
-      out.textContent = Number(range.value).toFixed(2);
+      out.textContent = show(range.value);
     });
     box.appendChild(label);
   }
@@ -297,7 +306,9 @@ function refresh(s) {
   for (const name of files[s.id]) {
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.textContent = name;
+    const found = autoBars() ? (samples.get(`${s.id}/${name}`) || {}).detected : null;
+    chip.textContent = found ? `${name} · ${found.bars} bar${found.bars === 1 ? "" : "s"}` : name;
+    if (found) chip.title = `Detected ${found.bars} bars at about ${found.bpm} BPM (from the ${found.source})`;
     const x = document.createElement("button");
     x.textContent = "×";
     x.setAttribute("aria-label", `Remove ${name}`);
@@ -319,10 +330,14 @@ async function addFiles(s, list, input) {
   for (const f of list) {
     try {
       const d = await getCtx().decodeAudioData(await f.arrayBuffer());
-      samples.set(`${s.id}/${f.name}`, {
+      const buf = {
         sampleRate: d.sampleRate,
         channels: Array.from({ length: Math.min(2, d.numberOfChannels) }, (_, i) => d.getChannelData(i).slice()),
-      });
+      };
+      const found = detectBars(buf, f.name); // null when it cannot tell
+      buf.detectedBars = found ? found.bars : undefined;
+      buf.detected = found;
+      samples.set(`${s.id}/${f.name}`, buf);
       if (!files[s.id].includes(f.name)) files[s.id].push(f.name);
     } catch (err) {
       console.error(err);
@@ -354,6 +369,7 @@ function buildConfig() {
     bars: partLengths.length ? sumBars() : Number($("bars").value),
     partBars: partLengths.slice(),
     loopBars: Number($("loopBars").value),
+    autoBars: autoBars(),
     seed: Number($("seed").value),
     tapestop: Number($("tapestop").value) || 0,
     tracks,
@@ -460,9 +476,15 @@ updateLength();
 // Each section can set its own sample length; blank means "use the default".
 function updateLoopPlaceholders() {
   const d = $("loopBars").value;
-  for (const s of SECTIONS) $(`loopbars-${s.id}`).placeholder = `same as default (${d})`;
+  for (const s of SECTIONS) {
+    $(`loopbars-${s.id}`).placeholder = autoBars() ? `auto-detected (else ${d})` : `same as default (${d})`;
+  }
 }
 $("loopBars").addEventListener("input", updateLoopPlaceholders);
+$("autoBars").addEventListener("change", () => {
+  updateLoopPlaceholders();
+  for (const s of SECTIONS) refresh(s);
+});
 updateLoopPlaceholders();
 
 $("songname").value = randomSongName();
