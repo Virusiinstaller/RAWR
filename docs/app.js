@@ -1,3 +1,4 @@
+import { loudness, peak, levelGains } from "./level.js";
 import { generateSong } from "./song.js";
 import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
@@ -70,6 +71,7 @@ function getCtx() {
   return ctx;
 }
 const autoBars = () => $("autoBars").checked;
+const autoLevel = () => $("autoLevel").checked;
 const neededCount = (structure) => new Set(structure.split("")).size;
 
 // The structure a section really uses: the master's, or its own when unlinked.
@@ -326,12 +328,21 @@ function refresh(s) {
   el.className = "count" + (have >= need ? " ok" : have ? " warn" : "");
   const chips = $(`chips-${s.id}`);
   chips.innerHTML = "";
+  const lv = levelGains(files[s.id].map((n) => {
+    const b = samples.get(`${s.id}/${n}`) || {};
+    return { name: n, loudness: b.loudness, peak: b.peak };
+  }));
   for (const name of files[s.id]) {
     const chip = document.createElement("span");
     chip.className = "chip";
     const found = autoBars() ? (samples.get(`${s.id}/${name}`) || {}).detected : null;
     chip.textContent = found ? `${name} · ${found.bars} bar${found.bars === 1 ? "" : "s"}` : name;
     if (found) chip.title = `Detected ${found.bars} bars at about ${found.bpm} BPM (from the ${found.source})`;
+    const L = lv.get(name), bl = (samples.get(`${s.id}/${name}`) || {}).loudness;
+    if (autoLevel() && L && Math.abs(L.db) >= 0.1) {
+      chip.textContent += ` · ${L.db > 0 ? "+" : ""}${L.db.toFixed(1)} dB`;
+      chip.title = (chip.title ? chip.title + "\n" : "") + `Auto-level: ${bl.toFixed(1)} LUFS, adjusted ${L.db.toFixed(1)} dB to match this section`;
+    }
     const x = document.createElement("button");
     x.textContent = "×";
     x.setAttribute("aria-label", `Remove ${name}`);
@@ -360,6 +371,8 @@ async function addFiles(s, list, input) {
       const found = detectBars(buf, f.name); // null when it cannot tell
       buf.detectedBars = found ? found.bars : undefined;
       buf.detected = found;
+      buf.loudness = loudness(buf);
+      buf.peak = peak(buf);
       samples.set(`${s.id}/${f.name}`, buf);
       if (!files[s.id].includes(f.name)) files[s.id].push(f.name);
     } catch (err) {
@@ -394,6 +407,7 @@ function buildConfig() {
     partBars: partLengths.slice(),
     loopBars: DEFAULT_LOOP_BARS,
     autoBars: autoBars(),
+    autoLevel: autoLevel(),
     transitions: {
       enabled: $("trOn").checked,
       beats: Number($("trBeats").value),
@@ -511,6 +525,7 @@ function updateLoopPlaceholders() {
     $(`loopbars-${s.id}`).placeholder = autoBars() ? `auto-detected (else ${d})` : `${d} (not detected)`;
   }
 }
+$("autoLevel").addEventListener("change", () => { for (const s of SECTIONS) refresh(s); });
 $("autoBars").addEventListener("change", () => {
   updateLoopPlaceholders();
   for (const s of SECTIONS) refresh(s);
