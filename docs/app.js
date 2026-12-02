@@ -88,6 +88,9 @@ for (const s of SECTIONS) {
       <label>Structure<input type="text" id="structure-${s.id}" value="${s.structure}" maxlength="7" autocapitalize="characters" spellcheck="false"></label>
       <label>Gain (dB)<input type="number" id="gain-${s.id}" value="${s.gain}" step="0.5"></label>
     </div>
+    <label class="wide">Bars in each sample
+      <input type="number" id="loopbars-${s.id}" min="0.25" max="64" step="0.25" inputmode="decimal" placeholder="">
+    </label>
     <p class="form" id="form-${s.id}"></p>
     <div class="row">
       <button class="ghost link" id="link-${s.id}" aria-pressed="true">Linked to master</button>
@@ -332,13 +335,19 @@ async function addFiles(s, list, input) {
 }
 
 // ---- generate / play / download ----
+// The section's effects, plus its own sample length when one is typed in.
+function sectionSettings(s) {
+  const own = Number($(`loopbars-${s.id}`).value);
+  return own > 0 ? { ...s.settings, loopBars: own } : s.settings;
+}
+
 function buildConfig() {
   const tracks = SECTIONS.filter((s) => files[s.id].length).map((s) => ({
     name: s.id,
     structure: structureOf(s) || "A",
     gain: Number($(`gain-${s.id}`).value) || 0,
     pool: files[s.id].map((n) => `${s.id}/${n}`),
-    settings: s.settings,
+    settings: sectionSettings(s),
   }));
   return {
     tempo: Number($("tempo").value),
@@ -447,6 +456,14 @@ function updateLength() {
 $("tempo").addEventListener("input", updateLength);
 $("bars").addEventListener("input", updateLength);
 updateLength();
+
+// Each section can set its own sample length; blank means "use the default".
+function updateLoopPlaceholders() {
+  const d = $("loopBars").value;
+  for (const s of SECTIONS) $(`loopbars-${s.id}`).placeholder = `same as default (${d})`;
+}
+$("loopBars").addEventListener("input", updateLoopPlaceholders);
+updateLoopPlaceholders();
 
 $("songname").value = randomSongName();
 $("randomName").addEventListener("click", () => { $("songname").value = randomSongName(); });

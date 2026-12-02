@@ -20,14 +20,14 @@
     <div class="grid">
       <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
       <label>Song bars (total)<input type="number" id="bars" value="56" min="1" max="448"></label>
-      <label>Bars in each sample<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
+      <label>Bars in each sample (default)<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
       <label>Seed<input type="number" id="seed" value="1"></label>
       <label>Tape stops per track<input type="number" id="tapestop" value="1" min="0" max="16" step="1"></label>
     </div>
     <p class="length" id="length"></p>
     <dl class="help">
       <dt>Bars in each sample</dt>
-      <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. If it is wrong, loops play too fast or too slow (and a little higher or lower in pitch). This applies to every section, so use samples of the same length.</dd>
+      <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. If it is wrong, loops play too fast or too slow (and a little higher or lower in pitch). This box is the default for every section. If a section's loops are a different length (long vocals or FX, say), type its own number in that section's card, or leave it blank to use the default. Use samples of the same length within a section.</dd>
       <dt>Seed and Random seed</dt>
       <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
     </dl>
