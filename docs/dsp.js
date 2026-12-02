@@ -142,7 +142,15 @@ export function pitch(buf, semitones) {
   const len = length(buf);
   const factor = Math.pow(2, semitones / 12);
   const shifted = resample(buf, Math.max(1, Math.round(len / factor)));
-  return fit(shifted, len);
+  if (shifted.channels[0].length >= len) return fit(shifted, len); // lower: the first part of the beat
+  // Higher: the beat is now shorter, so repeat it to fill the time instead of leaving silence.
+  const piece = declick(shifted, 32);
+  const n = length(piece);
+  const out = piece.channels.map(() => new Float32Array(len));
+  for (let at = 0; at < len; at += n) {
+    piece.channels.forEach((c, ch) => out[ch].set(c.subarray(0, Math.min(n, len - at)), at));
+  }
+  return { sampleRate: buf.sampleRate, channels: out };
 }
 
 // Repeat the first part of the slice to make a stutter.
@@ -382,9 +390,24 @@ export function reverb(buf, wet = 0.3, room = 0.84, damp = 0.2) {
 }
 
 // Slow a slice down (tape style): plays the first part of it, stretched.
+// Tape wind-down: the speed falls smoothly from a little above normal to 1/factor
+// (the average is exactly 1), so the whole beat is played in the same time,
+// ending slow and low in pitch, instead of cutting off the second half.
 export function slowdown(buf, factor = 2) {
   const len = length(buf);
-  return fit(resample(buf, Math.round(len * factor)), len);
+  const r1 = 1 / factor, r0 = 2 - r1;
+  const out = buf.channels.map(() => new Float32Array(len));
+  buf.channels.forEach((c, ch) => {
+    let pos = 0;
+    for (let i = 0; i < len; i++) {
+      const j = Math.floor(pos);
+      if (j >= len - 1) { out[ch][i] = 0; continue; }
+      const f = pos - j;
+      out[ch][i] = c[j] * (1 - f) + c[j + 1] * f;
+      pos += r0 + (r1 - r0) * (i / len);
+    }
+  });
+  return declick({ sampleRate: buf.sampleRate, channels: out }, 32);
 }
 
 // Reverse reverb swell: reverb a piece, then play it backwards.
