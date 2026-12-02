@@ -41,6 +41,59 @@ export function resample(buf, newLen) {
   };
 }
 
+// Change the length of a buffer without changing its pitch (WSOLA: overlap-add
+// of short windows, each nudged to the spot that lines up best with the one
+// before, so waves join without a flutter). Good for modest changes; very big
+// stretches get a little smeared. Works in the same time for any channel count.
+export function stretch(buf, newLen) {
+  const len = length(buf);
+  newLen = Math.max(1, Math.round(newLen));
+  if (newLen === len || len < 64) return resample(buf, newLen);
+  const sr = buf.sampleRate;
+  let win = 2 * Math.round(0.02 * sr); // about 40 ms, even
+  win = Math.min(win, 2 * Math.floor(len / 4));
+  const hopS = win / 2;
+  const ratio = newLen / len;
+  const hopA = hopS / ratio;
+  const tol = Math.max(8, Math.floor(win / 4));
+  const hann = new Float32Array(win);
+  for (let i = 0; i < win; i++) hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / win);
+  const mono = new Float32Array(len); // used only to pick alignments
+  for (const c of buf.channels) for (let i = 0; i < len; i++) mono[i] += c[i];
+  const frames = Math.ceil(newLen / hopS) + 1;
+  const outCh = buf.channels.map(() => new Float32Array(frames * hopS + win));
+  let prev = 0; // chosen input position of the previous frame
+  for (let k = 0; k < frames; k++) {
+    let pos = Math.round(k * hopA);
+    if (k > 0) {
+      // where the previous frame would have carried on to
+      const want = prev + hopS;
+      let best = pos, bestC = -Infinity;
+      const lo = Math.max(0, pos - tol), hi = Math.min(len - win, pos + tol);
+      for (let cand = lo; cand <= hi; cand += 2) {
+        let c = 0;
+        for (let i = 0; i < win; i += 4) {
+          const a = want + i < len ? mono[want + i] : 0;
+          c += a * mono[cand + i];
+        }
+        if (c > bestC) { bestC = c; best = cand; }
+      }
+      pos = best;
+    }
+    pos = Math.max(0, Math.min(pos, Math.max(0, len - win)));
+    prev = pos;
+    buf.channels.forEach((c, ch) => {
+      const o = outCh[ch], base = k * hopS;
+      for (let i = 0; i < win; i++) {
+        const src = pos + i;
+        const w = k === 0 && i < hopS ? 1 : hann[i]; // no fade-in at the very start
+        if (src < len) o[base + i] += c[src] * w;
+      }
+    });
+  }
+  return { sampleRate: sr, channels: outCh.map((o) => { const r = new Float32Array(newLen); r.set(o.subarray(0, newLen)); return r; }) };
+}
+
 export function slice(buf, start, end) {
   return {
     sampleRate: buf.sampleRate,

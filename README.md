@@ -45,6 +45,7 @@ Where the forms come from: [Wikipedia: Song structure](https://en.wikipedia.org/
 ## settings explained
 
 - **Bars in each sample:** how many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is 2, a 4-bar chord loop is 4. With **Detect bars automatically** ticked, RAWR works it out for each file and shows it by the file name, using the same idea as schollz's `estimateBPM` in `sampswap.go`: a tempo in the file name such as `bpm120` if there is one, otherwise the tempo from 100 to 199 BPM that makes the loop closest to a whole, even number of bars (silence at the ends is ignored). If it cannot tell, it shows nothing and 2 bars is used; one-bar loops are easy to get wrong. A number typed in a section's card overrides it for that section. If the bars are wrong, loops play too fast or too slow (and a little higher or lower in pitch).
+- **Keep pitch when fitting samples:** new in RAWR. By default a loop is resampled to fit the tempo, like a record being sped up or slowed down, so its pitch moves with its speed (as in the original). Tick this to time-stretch it instead (WSOLA: overlapping short windows, each lined up with the one before), so pitch is kept. Slower to build; large changes can sound smeared.
 - **Auto-level samples:** new in RAWR. Each sample's loudness is measured (ITU-R BS.1770 K-weighted LUFS, gated) and quiet or loud samples are nudged towards the median level of the other samples in the same section, so one sample doesn't stick out. Boosts are capped at 15 dB and never clip. The dB change shows next to each file name. Untick it to use the samples as loaded.
 - **Seed and Random seed:** the seed is a number that decides every random choice, such as which sample each part gets and which beats are stuttered or reversed. The same seed with the same samples and settings gives the same song every time. Random seed picks a new number, which gives a different song. The random structure, lengths and name buttons do not use the seed.
 
@@ -77,6 +78,8 @@ The seed and the bar where the change falls decide whether a change gets a trans
 ## effects
 
 Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Bass, Vocals and FX are my own guesses (bass gets a light sidechain pump and tape saturation).
+
+Not every effect suits every sound, so a section only shows the ones that fit it: snare roll is Drums only; chop is Drums, Vocals and Melody; sidechain pump is Bass, Chords, Strings and Melody; reverb is not offered on Drums or Bass; echo in the gaps is Melody, Strings and Vocals; reverse, reverse reverb and bitcrush are not offered on Bass; the synth kick is Drums only.
 
 | effect | what it does | from |
 |---|---|---|
