@@ -33,24 +33,26 @@ const SECTIONS = [
 // or how much for sidechain and reverb. The first six names come from schollz/raw.
 const EFFECTS = [
   { key: "probStutter",  label: "Stutter" },
-  { key: "probReverse",  label: "Reverse" },
+  { key: "probReverse",  label: "Reverse", not: ["bass"] },
   { key: "probPitch",    label: "Pitch jump" },
   { key: "probJump",     label: "Jump (swap a beat)" },
   { key: "probSlow",     label: "Slow down" },
-  { key: "probRereverb", label: "Reverse reverb" },
-  { key: "probChop",     label: "Chop (reshuffle a beat)" },
-  { key: "probRoll",     label: "Snare roll" },
-  { key: "sidechain",    label: "Sidechain pump" },
-  { key: "reverb",       label: "Reverb" },
+  { key: "probRereverb", label: "Reverse reverb", not: ["bass"] },
+  { key: "probChop",     label: "Chop (reshuffle a beat)", only: ["drums", "vocals", "melody"] },
+  { key: "probRoll",     label: "Snare roll", only: ["drums"] },
+  { key: "sidechain",    label: "Sidechain pump", only: ["bass", "chords", "strings", "melody"] },
+  { key: "reverb",       label: "Reverb", not: ["drums", "bass"] },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
-  { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: "drums" }, // Drums only
-  { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1 },
+  { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: ["drums"] },
+  { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1, not: ["bass"] },
   { key: "toggle",       label: "Random mutes per track",    max: 8, step: 1 },
   { key: "toggleFilter", label: "Random filter dips per track", max: 8, step: 1 },
 ];
+// An effect lists the sections it suits (only) or the ones it does not (not).
+const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.not.includes(s.id));
 const SWITCHES = [
   { key: "tapedeck",     label: "Tape saturation" },
-  { key: "oneWordDelay", label: "Echo in the gaps" },
+  { key: "oneWordDelay", label: "Echo in the gaps", only: ["melody", "strings", "vocals"] },
 ];
 
 // Every section follows the master structure unless it is unlinked. Chords start
@@ -137,7 +139,7 @@ for (const s of SECTIONS) {
 function buildEffects(s) {
   const box = $(`fx-${s.id}`);
   for (const fx of EFFECTS) {
-    if (fx.only && fx.only !== s.id) continue; // some effects belong to one section
+    if (!fits(fx, s)) continue; // some effects do not suit some sounds
     const label = document.createElement("label");
     const max = fx.max || 1, step = fx.step || 0.01;
     const show = (v) => (step >= 1 ? String(v) : Number(v).toFixed(2));
@@ -153,6 +155,7 @@ function buildEffects(s) {
     box.appendChild(label);
   }
   for (const sw of SWITCHES) {
+    if (!fits(sw, s)) continue;
     const label = document.createElement("label");
     label.className = "check";
     label.innerHTML = `<input type="checkbox" ${s.settings[sw.key] ? "checked" : ""}> ${sw.label}`;
@@ -392,7 +395,11 @@ async function addFiles(s, list, input) {
 // The section's effects, plus its own sample length when one is typed in.
 function sectionSettings(s) {
   const own = Number($(`loopbars-${s.id}`).value);
-  return own > 0 ? { ...s.settings, loopBars: own } : s.settings;
+  // leave out anything that does not suit this sound, whatever it was set to
+  const st = {};
+  for (const fx of [...EFFECTS, ...SWITCHES]) if (fits(fx, s) && s.settings[fx.key] !== undefined) st[fx.key] = s.settings[fx.key];
+  for (const k of Object.keys(s.settings)) if (![...EFFECTS, ...SWITCHES].some((f) => f.key === k)) st[k] = s.settings[k];
+  return own > 0 ? { ...st, loopBars: own } : st;
 }
 
 function buildConfig() {

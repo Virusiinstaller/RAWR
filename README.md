@@ -79,6 +79,8 @@ The seed and the bar where the change falls decide whether a change gets a trans
 
 Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Bass, Vocals and FX are my own guesses (bass gets a light sidechain pump and tape saturation).
 
+Not every effect suits every sound, so a section only shows the ones that fit it: snare roll is Drums only; chop is Drums, Vocals and Melody; sidechain pump is Bass, Chords, Strings and Melody; reverb is not offered on Drums or Bass; echo in the gaps is Melody, Strings and Vocals; reverse, reverse reverb and bitcrush are not offered on Bass; the synth kick is Drums only.
+
 | effect | what it does | from |
 |---|---|---|
 | Stutter | repeats a small piece of a beat 4 or 8 times | `sampswap.go` stutter |
