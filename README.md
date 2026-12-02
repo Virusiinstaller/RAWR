@@ -8,7 +8,7 @@
 
 ## how it works
 
-1. Add loops to the six sections: **Drums**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Vocals and FX are new in RAWR.
+1. Add loops to the seven sections: **Drums**, **Bass**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Bass, Vocals and FX are new in RAWR.
 2. Each section has a *structure* string, such as `ABCDEFG` (chords use `AACDEFG`), which can be linked to a master structure (see [song structures](#song-structures)). The song's bars are shared equally between the letters, and each different letter picks its own random sample from the section's pool. The same letter always reuses the same sample. A section with the structure `ABCDEFG` wants 7 samples; `AACDEFG` wants 6. Fewer is fine, samples just repeat.
 3. Give the song a name, or press **Random name** for a science fiction and fantasy one (like "Last Wyrm of Vaelarion"). Downloads are named after it, such as `the-silver-wyrm-full.wav`. Then set the tempo, song length, sample length (in bars) and a seed in the song settings at the top. The page shows the estimated song length (bars × 4 beats ÷ BPM). The same seed gives the same song.
 4. Press **Generate**, then **Play** or **Download full song**. A **Stems** card appears with one download for each sound source (drums, chords and so on, with their effects and gain), plus a zip of all of them with the full song. The stems add up to the full song, so you can drop them into a DAW.
@@ -58,7 +58,7 @@ In schollz's original, the song's bars are shared equally between the letters of
 
 ## effects
 
-Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Vocals and FX are my own guesses.
+Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Bass, Vocals and FX are my own guesses (bass gets a light sidechain pump and tape saturation).
 
 | effect | what it does | from |
 |---|---|---|
