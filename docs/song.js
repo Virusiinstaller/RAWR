@@ -14,6 +14,8 @@ export const defaults = {
   probJump: 0,       // replace a beat with another beat from the loop
   probSlow: 0,       // slow a beat down, tape style
   probRereverb: 0,   // reversed reverb swell on a beat
+  probChop: 0,       // cut a beat into 16ths or 32nds and reshuffle them
+  probRoll: 0,       // snare roll: repeat a hit faster and louder across the beat
   sidechain: 0,      // 0-1, how much the level ducks on every beat
   filterIn: 0,       // beats for the low-pass to open at the start of a part
   filterOut: 0,      // beats for it to close at the end of a part
@@ -56,6 +58,9 @@ export function renderBeats(loop, o, rng) {
     if (rng() < o.probJump) s = slices[Math.floor(rng() * loopBeats)];
     if (rng() < o.probSlow) s = dsp.slowdown(s, rng() < 0.5 ? 1.5 : 2);
     if (rng() < o.probRereverb) s = dsp.rereverb(s);
+    // newer effects only draw random numbers when switched on, so older seeds stay the same
+    if (o.probChop > 0 && rng() < o.probChop) s = dsp.chop(s, rng, rng() < 0.5 ? 4 : 8);
+    if (o.probRoll > 0 && rng() < o.probRoll) s = dsp.roll(s);
     pieces.push(dsp.declick(s));
   }
   return dsp.concat(pieces, sr, numCh);

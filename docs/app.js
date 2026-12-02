@@ -12,7 +12,7 @@ import { describe, randomStructure } from "./structures.js";
 // odds are the example's own values for each track.
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, transitions: ["stutter", "mute"], structure: "ABCDEFG", gain: 0,
-    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, tapedeck: true } },
+    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapedeck: true } },
   // Bass is not in schollz's example config: an extra RAWR section.
   { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
     settings: { probStutter: 0.05, sidechain: 0.4, tapedeck: true } },
@@ -38,6 +38,8 @@ const EFFECTS = [
   { key: "probJump",     label: "Jump (swap a beat)" },
   { key: "probSlow",     label: "Slow down" },
   { key: "probRereverb", label: "Reverse reverb" },
+  { key: "probChop",     label: "Chop (reshuffle a beat)" },
+  { key: "probRoll",     label: "Snare roll" },
   { key: "sidechain",    label: "Sidechain pump" },
   { key: "reverb",       label: "Reverb" },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
