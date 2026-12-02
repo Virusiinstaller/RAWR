@@ -82,11 +82,11 @@ function formName(pattern) {
 
 // ---- build the section cards ----
 for (const s of SECTIONS) {
-  const el = document.createElement("section");
-  el.className = "card";
+  const el = document.createElement("details");
+  el.className = "card sec";
+  el.open = true;
   el.innerHTML = `
-    <h2>${s.label}</h2>
-    <p class="count" id="count-${s.id}"></p>
+    <summary><h2>${s.label}</h2><span class="count" id="count-${s.id}"></span></summary>
     <div class="chips" id="chips-${s.id}"></div>
     <label class="drop small">
       <input type="file" accept="audio/*" multiple id="file-${s.id}">
@@ -391,7 +391,7 @@ function buildConfig() {
     tempo: Number($("tempo").value),
     bars: partLengths.length ? sumBars() : Number($("bars").value),
     partBars: partLengths.slice(),
-    loopBars: Number($("loopBars").value),
+    loopBars: DEFAULT_LOOP_BARS,
     autoBars: autoBars(),
     transitions: {
       enabled: $("trOn").checked,
@@ -502,19 +502,22 @@ $("tempo").addEventListener("input", updateLength);
 $("bars").addEventListener("input", updateLength);
 updateLength();
 
-// Each section can set its own sample length; blank means "use the default".
+// Each section can set its own sample length; blank means detect it (or use the default).
+const DEFAULT_LOOP_BARS = 2; // used when nothing is typed and the bars cannot be detected
 function updateLoopPlaceholders() {
-  const d = $("loopBars").value;
+  const d = DEFAULT_LOOP_BARS;
   for (const s of SECTIONS) {
-    $(`loopbars-${s.id}`).placeholder = autoBars() ? `auto-detected (else ${d})` : `same as default (${d})`;
+    $(`loopbars-${s.id}`).placeholder = autoBars() ? `auto-detected (else ${d})` : `${d} (not detected)`;
   }
 }
-$("loopBars").addEventListener("input", updateLoopPlaceholders);
 $("autoBars").addEventListener("change", () => {
   updateLoopPlaceholders();
   for (const s of SECTIONS) refresh(s);
 });
 updateLoopPlaceholders();
+
+$("collapseAll").addEventListener("click", () => document.querySelectorAll("#sections > details.sec").forEach((d) => { d.open = false; }));
+$("expandAll").addEventListener("click", () => document.querySelectorAll("#sections > details.sec").forEach((d) => { d.open = true; }));
 
 $("trChance").addEventListener("input", () => { $("trChanceOut").textContent = Number($("trChance").value).toFixed(2); });
 
