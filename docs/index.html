@@ -20,7 +20,6 @@
     <div class="grid">
       <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
       <label>Song bars (total)<input type="number" id="bars" value="56" min="1" max="448"></label>
-      <label>Bars in each sample (default)<input type="number" id="loopBars" value="2" min="0.25" step="0.25"></label>
       <label>Seed<input type="number" id="seed" value="1"></label>
       <label>Tape stops per track<input type="number" id="tapestop" value="1" min="0" max="16" step="1"></label>
     </div>
@@ -43,14 +42,6 @@
     </div>
     <label class="check auto"><input type="checkbox" id="trOnly" checked> Only when the part changes (not A to A)</label>
     <p class="length" id="length"></p>
-    <dl class="help">
-      <dt>Bars in each sample</dt>
-      <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. With <strong>Detect bars automatically</strong> ticked, RAWR works it out for each file (it uses a tempo in the file name such as <code>bpm120</code>, or else the length of the sound, as schollz's raw does) and shows it next to the file name. It says nothing if it can't tell, and one-bar loops are easy to get wrong. Type a number in a section's card to override it for that section. The box in the song settings is used when nothing else applies. If the bars are wrong, loops play too fast or too slow (and a little higher or lower in pitch).</dd>
-      <dt>Transitions between parts</dt>
-      <dd>Where one part ends and the next begins, a section can add something so the change isn't sudden: a filter closing, a stutter build-up, a reverse swell, a tape stop, a mute gap, a reverb tail spilling into the next part, a riser, or a late entry. <strong>How long</strong> is how much of the end of a part is used. <strong>How often</strong> is the chance that a change gets one; the seed decides which changes, and each section picks its own kind from the ones ticked in its Transitions list. Every join is also smoothed with a very short fade.</dd>
-      <dt>Seed and Random seed</dt>
-      <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
-    </dl>
   </details>
 
   <section class="card master">
@@ -71,6 +62,10 @@
     </div>
   </section>
 
+  <div class="row collapse-row">
+    <button class="ghost" id="collapseAll">Collapse all sections</button>
+    <button class="ghost" id="expandAll">Expand all sections</button>
+  </div>
   <div id="sections"></div>
 
   <section class="buttons">
@@ -82,11 +77,25 @@
 
   <p id="status" role="status"></p>
 
+
+
   <section class="card" id="stems" hidden>
     <h2>Stems</h2>
     <p class="count">One file for each sound source, with its effects and gain. They add up to the full song.</p>
     <div id="stem-buttons" class="stems"></div>
     <button id="download-zip">Download all stems (zip)</button>
+  </section>
+
+  <section class="card helpbox">
+    <h2>What the settings mean</h2>
+    <dl class="help">
+      <dt>Bars in each sample</dt>
+      <dd>How many bars long your sample loops are. RAWR fits every loop to this many bars at your tempo, then cuts it into beats to rearrange. A 2-bar drum loop is <strong>2</strong>, a 4-bar chord loop is <strong>4</strong>. With <strong>Detect bars automatically</strong> ticked, RAWR works it out for each file (it uses a tempo in the file name such as <code>bpm120</code>, or else the length of the sound, as schollz's raw does) and shows it next to the file name. It says nothing if it can't tell, and one-bar loops are easy to get wrong. Type a number in a section's card to override it for that section. If it can't tell and nothing is typed, 2 bars is used. If the bars are wrong, loops play too fast or too slow (and a little higher or lower in pitch).</dd>
+      <dt>Transitions between parts</dt>
+      <dd>Where one part ends and the next begins, a section can add something so the change isn't sudden: a filter closing, a stutter build-up, a reverse swell, a tape stop, a mute gap, a reverb tail spilling into the next part, a riser, or a late entry. <strong>How long</strong> is how much of the end of a part is used. <strong>How often</strong> is the chance that a change gets one; the seed decides which changes, and each section picks its own kind from the ones ticked in its Transitions list. Every join is also smoothed with a very short fade.</dd>
+      <dt>Seed and Random seed</dt>
+      <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
+    </dl>
   </section>
 </main>
 <script type="module" src="app.js"></script>
