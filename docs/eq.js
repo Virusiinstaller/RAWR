@@ -58,3 +58,20 @@ export function applyEq(buf, section, id) {
   }
   return { sampleRate: sr, channels: buf.channels.map((c) => filters.reduce((x, f) => run(x, f), c)) };
 }
+
+// One-tap styles: an EQ preset for every section plus the mastering settings.
+// `m` uses the mastering panel's controls (target in LUFS, "" = peak ceiling only).
+export const STYLES = [
+  { id: "jungle", label: "Jungle",
+    eq: { drums: "punch", bass: "sub", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
+    m: { low: 30, bass: 1, mid: 0, treble: 0, glue: 0.3, width: 1, mono: true, target: "-9" } },
+  { id: "breakcore", label: "Breakcore",
+    eq: { drums: "crisp", bass: "reese", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
+    m: { low: 30, bass: 0, mid: -1, treble: 2, glue: 0.5, width: 1.1, mono: true, target: "-9" } },
+  { id: "dnb", label: "Drum & Bass",
+    eq: { drums: "crisp", bass: "sub", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
+    m: { low: 30, bass: 0.5, mid: 0, treble: 1, glue: 0.3, width: 1.2, mono: true, target: "-9" } },
+  { id: "twostep", label: "Two-Step",
+    eq: { drums: "punch", bass: "warm", chords: "warm", melody: "soft", strings: "lush", vocals: "clear", fx: "dark" },
+    m: { low: 30, bass: 1.5, mid: 0, treble: 0, glue: 0.25, width: 1.1, mono: true, target: "-11" } },
+];

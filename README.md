@@ -58,6 +58,19 @@ In schollz's original, the song's bars are shared equally between the letters of
 - **Even split** resets the parts to equal lengths, and **Randomise lengths** picks a mix of short and long parts that adds up to about the same number of bars.
 - Every section whose structure has the same number of parts as the master uses these lengths, so the sections stay in time. A section with a different number of parts splits the total bars equally, as in the original.
 
+## one-tap styles
+
+New in RAWR. The Mastering panel has **Jungle**, **Breakcore**, **Drum & Bass** and **Two-Step** buttons. Each sets every section's EQ preset and the mastering controls together; nothing else (tempo, effects, samples) changes.
+
+| style | section EQ | mastering |
+|---|---|---|
+| Jungle | Drums Punch, Bass Clean sub | low cut 30 Hz, bass +1, glue 0.3, width 1.0, bass mono, -9 LUFS |
+| Breakcore | Drums Crisp, Bass Growl | low cut 30 Hz, mids -1, treble +2, glue 0.5, width 1.1, bass mono, -9 LUFS |
+| Drum & Bass | Drums Crisp, Bass Clean sub | low cut 30 Hz, bass +0.5, treble +1, glue 0.3, width 1.2, bass mono, -9 LUFS |
+| Two-Step | Drums Punch, Bass Warm, Chords Warm, Melody Soft, FX Dark | low cut 30 Hz, bass +1.5, glue 0.25, width 1.1, bass mono, -11 LUFS |
+
+All four use Chords Make room, Melody Present (Two-Step: Soft), Strings Lush, Vocals Clear and FX Bright (Two-Step: Dark) unless listed above. They are starting points chosen by reading about each style, not tuned by ear.
+
 ## EQ presets
 
 New in RAWR. Each section's Effects panel starts with an **EQ preset** chosen for that kind of sound; pick another or Off. It is applied to the section's own track, before the limiter and the section gain, so the mastering panel then works on the balanced mix. Cuts are 12 dB per octave; shelves and bells are gentle (2 to 3 dB).
