@@ -24,7 +24,6 @@
     </div>
     <label class="check auto"><input type="checkbox" id="autoBars" checked> Detect bars in each sample automatically</label>
     <label class="check auto"><input type="checkbox" id="autoLevel" checked> Auto-level samples within each section</label>
-    <label class="check auto"><input type="checkbox" id="keepPitch"> Keep pitch when fitting samples to the tempo</label>
 
     <h3>Transitions between parts</h3>
     <label class="check auto"><input type="checkbox" id="trOn" checked> Add transitions where one part changes to the next</label>
@@ -122,8 +121,8 @@
       <dd>Where one part ends and the next begins, a section can add something so the change isn't sudden: a filter closing, a stutter build-up, a reverse swell, a tape stop, a mute gap, a reverb tail spilling into the next part, a riser, or a late entry. <strong>How long</strong> is how much of the end of a part is used. <strong>How often</strong> is the chance that a change gets one; the seed decides which changes, and each section picks its own kind from the ones ticked in its Transitions list. Every join is also smoothed with a very short fade.</dd>
       <dt>Auto-level samples</dt>
       <dd>Measures how loud each sample is (using a perceived-loudness scale, LUFS) and nudges the quiet or loud ones towards the typical level of the other samples in the <em>same</em> section, so one quiet vocal or hot drum loop doesn't stick out. Sections are not matched to each other; use the section volume for that. Boosts are limited to 15 dB and never push a sample into clipping. The dB shown on a sample is how much it will be changed.</dd>
-      <dt>Keep pitch when fitting samples</dt>
-      <dd>Every loop has to be squeezed or stretched to fit your tempo. By default this speeds the sound up or down like a record, so a loop that is slower than your tempo comes out higher in pitch. With this ticked, the loop is time-stretched instead and keeps its pitch. It takes a little longer to build, and big changes (more than about 30% either way) can sound smeared or slightly phasey, especially on drums. Small stretches are clean.</dd>
+      <dt>Keep pitch when fitting to the tempo</dt>
+      <dd>Every loop has to be squeezed or stretched to fit your tempo. By default this speeds the sound up or down like a record, so a loop that is slower than your tempo comes out higher in pitch. Each section has its own tick box (in its Effects panel) to time-stretch the loop instead, so it keeps its pitch. Tick it for melodic sounds such as chords, strings and vocals; drums often sound better left alone. It takes a little longer to build, and big changes (more than about 30% either way) can sound smeared or slightly phasey, especially on drums. Small stretches are clean.</dd>
       <dt>Mastering</dt>
       <dd>Finishing touches on the whole song, in this order. <strong>Low cut</strong> removes rumble below the chosen frequency. <strong>Bass, Mids and Treble</strong> are simple tone controls (up to 6 dB either way, around 100 Hz, 1 kHz and 8 kHz). <strong>Glue compression</strong> gently turns down the loudest moments so the sections sit together. <strong>Stereo width</strong> narrows (below 1) or widens (above 1) the sound, and <strong>keep the bass in the middle</strong> keeps everything below 120 Hz in mono, as clubs prefer. <strong>Loudness target</strong> raises the song to a perceived loudness (LUFS), and a limiter stops the peaks going above -1 dB. The panel shows the result. Louder targets squash the dynamics more.</dd>
       <dt>EQ presets</dt>
