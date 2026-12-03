@@ -78,6 +78,31 @@
 
   <p id="status" role="status"></p>
 
+  <details class="card sec master-panel">
+    <summary><h2>Mastering</h2><span class="count" id="mCount">on</span></summary>
+    <label class="check auto"><input type="checkbox" id="mOn" checked> Apply mastering to Play and Download full song</label>
+    <p class="note">Works on the finished mix, so you can change it and press Play again without generating a new song. The stems stay unmastered and still add up to the unmastered mix.</p>
+    <div class="grid">
+      <label>Low cut <output id="mLowOut">30 Hz</output><input type="range" id="mLow" min="0" max="120" step="5" value="30"></label>
+      <label>Bass <output id="mBassOut">0 dB</output><input type="range" id="mBass" min="-6" max="6" step="0.5" value="0"></label>
+      <label>Mids <output id="mMidOut">0 dB</output><input type="range" id="mMid" min="-6" max="6" step="0.5" value="0"></label>
+      <label>Treble <output id="mTrebleOut">0 dB</output><input type="range" id="mTreble" min="-6" max="6" step="0.5" value="0"></label>
+      <label>Glue compression <output id="mGlueOut">0.25</output><input type="range" id="mGlue" min="0" max="1" step="0.05" value="0.25"></label>
+      <label>Stereo width <output id="mWidthOut">1.00</output><input type="range" id="mWidth" min="0" max="2" step="0.05" value="1"></label>
+    </div>
+    <label class="check auto"><input type="checkbox" id="mMono" checked> Keep the bass in the middle (mono below 120 Hz)</label>
+    <label>Loudness target
+      <select id="mTarget">
+        <option value="">Just reach the peak ceiling</option>
+        <option value="-14">Streaming (-14 LUFS)</option>
+        <option value="-11" selected>Loud (-11 LUFS)</option>
+        <option value="-9">Club (-9 LUFS)</option>
+      </select>
+    </label>
+    <p class="note" id="mInfo">Generate a song to see its loudness.</p>
+    <button id="mReset" class="ghost">Reset mastering</button>
+  </details>
+
 
 
   <section class="card" id="stems" hidden>
@@ -98,6 +123,8 @@
       <dd>Measures how loud each sample is (using a perceived-loudness scale, LUFS) and nudges the quiet or loud ones towards the typical level of the other samples in the <em>same</em> section, so one quiet vocal or hot drum loop doesn't stick out. Sections are not matched to each other; use the section volume for that. Boosts are limited to 15 dB and never push a sample into clipping. The dB shown on a sample is how much it will be changed.</dd>
       <dt>Keep pitch when fitting samples</dt>
       <dd>Every loop has to be squeezed or stretched to fit your tempo. By default this speeds the sound up or down like a record, so a loop that is slower than your tempo comes out higher in pitch. With this ticked, the loop is time-stretched instead and keeps its pitch. It takes a little longer to build, and big changes (more than about 30% either way) can sound smeared or slightly phasey, especially on drums. Small stretches are clean.</dd>
+      <dt>Mastering</dt>
+      <dd>Finishing touches on the whole song, in this order. <strong>Low cut</strong> removes rumble below the chosen frequency. <strong>Bass, Mids and Treble</strong> are simple tone controls (up to 6 dB either way, around 100 Hz, 1 kHz and 8 kHz). <strong>Glue compression</strong> gently turns down the loudest moments so the sections sit together. <strong>Stereo width</strong> narrows (below 1) or widens (above 1) the sound, and <strong>keep the bass in the middle</strong> keeps everything below 120 Hz in mono, as clubs prefer. <strong>Loudness target</strong> raises the song to a perceived loudness (LUFS), and a limiter stops the peaks going above -1 dB. The panel shows the result. Louder targets squash the dynamics more.</dd>
       <dt>Seed and Random seed</dt>
       <dd>The seed is a number that decides every random choice: which sample each part gets, and which beats get stuttered, reversed and so on. The same seed with the same samples and settings gives the same song every time, so note it down if you like the result. <strong>Random seed</strong> picks a new number, which gives a different song. The random structure, lengths and name buttons are separate and do not use the seed.</dd>
     </dl>

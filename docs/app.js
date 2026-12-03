@@ -4,6 +4,7 @@ import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
 import { detectBars } from "./detect.js";
+import { master } from "./master.js";
 import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
 
@@ -437,6 +438,59 @@ function buildConfig() {
   };
 }
 
+// ---- mastering: applied to the finished mix on Play / Download, so it can change without regenerating ----
+const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, width: 1, mono: true, target: "-11", on: true };
+let masterCache = { key: "", result: null };
+function masterOpts() {
+  const t = $("mTarget").value;
+  return {
+    lowCut: Number($("mLow").value), bass: Number($("mBass").value), mid: Number($("mMid").value),
+    treble: Number($("mTreble").value), glue: Number($("mGlue").value), width: Number($("mWidth").value),
+    monoBass: $("mMono").checked, target: t === "" ? null : Number(t), ceiling: -1,
+  };
+}
+// The song as it will be played and saved (mastered if that is switched on).
+function finalSong() {
+  if (!song || !$("mOn").checked) return song;
+  const opts = masterOpts();
+  const key = JSON.stringify(opts);
+  if (masterCache.song !== song || masterCache.key !== key) {
+    masterCache = { song, key, result: master(song, opts) };
+  }
+  return masterCache.result.buffer;
+}
+const fmtDb = (v) => (Number.isFinite(v) ? v.toFixed(1) : "–");
+function updateMasterInfo() {
+  $("mLowOut").textContent = Number($("mLow").value) ? `${$("mLow").value} Hz` : "off";
+  for (const [id, o] of [["mBass", "mBassOut"], ["mMid", "mMidOut"], ["mTreble", "mTrebleOut"]]) {
+    const v = Number($(id).value); $(o).textContent = `${v > 0 ? "+" : ""}${v} dB`;
+  }
+  $("mGlueOut").textContent = Number($("mGlue").value).toFixed(2);
+  $("mWidthOut").textContent = Number($("mWidth").value).toFixed(2);
+  $("mCount").textContent = $("mOn").checked ? "on" : "off";
+  if (!song) { $("mInfo").textContent = "Generate a song to see its loudness."; return; }
+  if (!$("mOn").checked) { $("mInfo").textContent = "Mastering is off: you get the song as generated."; return; }
+  finalSong();
+  const i = masterCache.result.info;
+  $("mInfo").textContent = `Loudness ${fmtDb(i.after)} LUFS (was ${fmtDb(i.before)}), highest peak ${fmtDb(i.peakDb)} dB.`;
+}
+let masterTimer = null;
+for (const id of ["mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mMono", "mTarget"]) {
+  const el = $(id);
+  el.addEventListener("input", () => {
+    $("mCount").textContent = $("mOn").checked ? "on" : "off";
+    clearTimeout(masterTimer);
+    masterTimer = setTimeout(updateMasterInfo, 250);
+  });
+}
+$("mReset").addEventListener("click", () => {
+  $("mLow").value = M_DEFAULT.low; $("mBass").value = 0; $("mMid").value = 0; $("mTreble").value = 0;
+  $("mGlue").value = M_DEFAULT.glue; $("mWidth").value = 1; $("mMono").checked = true;
+  $("mTarget").value = M_DEFAULT.target; $("mOn").checked = true;
+  updateMasterInfo();
+});
+updateMasterInfo();
+
 function stop() {
   if (source) { try { source.stop(); } catch (_) {} source = null; }
   $("play").textContent = "Play";
@@ -454,6 +508,7 @@ $("generate").addEventListener("click", () => {
       showStems();
       const secs = song.channels[0].length / song.sampleRate;
       status(`Done: ${secs.toFixed(1)}s song in ${((performance.now() - t0) / 1000).toFixed(1)}s.`);
+      updateMasterInfo();
     } catch (err) {
       console.error(err);
       status(err && err.message ? err.message : "Something went wrong generating the song.");
@@ -465,8 +520,9 @@ $("play").addEventListener("click", () => {
   if (!song) return;
   if (source) { stop(); return; }
   const c = getCtx();
-  const buf = c.createBuffer(song.channels.length, song.channels[0].length, song.sampleRate);
-  song.channels.forEach((d, i) => buf.copyToChannel(d, i));
+  const fin = finalSong();
+  const buf = c.createBuffer(fin.channels.length, fin.channels[0].length, fin.sampleRate);
+  fin.channels.forEach((d, i) => buf.copyToChannel(d, i));
   source = c.createBufferSource();
   source.buffer = buf;
   source.connect(c.destination);
@@ -488,7 +544,7 @@ const label = (id) => (SECTIONS.find((s) => s.id === id) || { label: id }).label
 
 $("download").addEventListener("click", () => {
   if (!song) return;
-  saveBlob(new Blob([encodeWav(song)], { type: "audio/wav" }), `${fileBase()}-full.wav`);
+  saveBlob(new Blob([encodeWav(finalSong())], { type: "audio/wav" }), `${fileBase()}-full.wav`);
 });
 
 // One button for each stem, plus a zip of them all.
@@ -511,7 +567,7 @@ $("download-zip").addEventListener("click", () => {
   if (!song) return;
   const base = fileBase();
   const zip = makeZip([
-    { name: `${base}-full.wav`, data: new Uint8Array(encodeWav(song)) },
+    { name: `${base}-full.wav`, data: new Uint8Array(encodeWav(finalSong())) },
     ...song.stems.map((s) => ({ name: `${base}-${s.name}.wav`, data: new Uint8Array(encodeWav(s.buffer)) })),
   ]);
   saveBlob(new Blob([zip], { type: "application/zip" }), `${base}-stems.zip`);

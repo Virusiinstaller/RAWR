@@ -1,0 +1,143 @@
+// Mastering for the finished song (new in RAWR; not part of schollz's raw).
+// Chain: low cut -> tone (bass / mid / treble) -> glue compressor -> stereo
+// width (with optional mono bass) -> loudness target -> ceiling limiter.
+import { loudness } from "./level.js";
+
+// ---- biquads (RBJ cookbook) ----
+function biquad(type, sr, f0, gainDb = 0, Q = 0.7071) {
+  const w = (2 * Math.PI * f0) / sr, cw = Math.cos(w), sw = Math.sin(w);
+  const A = Math.pow(10, gainDb / 40), alpha = sw / (2 * Q);
+  let b0, b1, b2, a0, a1, a2;
+  if (type === "hp") {
+    b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha;
+  } else if (type === "peak") {
+    b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A;
+  } else {
+    const k = 2 * Math.sqrt(A) * alpha;
+    if (type === "lowshelf") {
+      b0 = A * ((A + 1) - (A - 1) * cw + k); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - k);
+      a0 = (A + 1) + (A - 1) * cw + k; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - k;
+    } else { // highshelf
+      b0 = A * ((A + 1) + (A - 1) * cw + k); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - k);
+      a0 = (A + 1) - (A - 1) * cw + k; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - k;
+    }
+  }
+  return { b: [b0 / a0, b1 / a0, b2 / a0], a: [a1 / a0, a2 / a0] };
+}
+function run(x, c) {
+  const y = new Float32Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = c.b[0] * x[i] + c.b[1] * x1 + c.b[2] * x2 - c.a[0] * y1 - c.a[1] * y2;
+    x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+  }
+  return y;
+}
+const stereo = (buf) => (buf.channels.length >= 2 ? buf.channels : [buf.channels[0], buf.channels[0]]);
+const peakOf = (chs) => { let p = 0; for (const c of chs) for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > p) p = a; } return p; };
+
+// ---- glue compressor: stereo-linked, soft knee, amount 0..1 ----
+function compress(chs, sr, amount) {
+  const thresh = -8 - 14 * amount;       // dB
+  const ratio = 1.5 + 2.5 * amount;
+  const knee = 6;
+  const atk = Math.exp(-1 / (0.02 * sr)), rel = Math.exp(-1 / (0.15 * sr));
+  const n = chs[0].length;
+  const out = chs.map(() => new Float32Array(n));
+  let gr = 0; // current gain reduction in dB (>= 0)
+  for (let i = 0; i < n; i++) {
+    let a = 0;
+    for (const c of chs) { const v = Math.abs(c[i]); if (v > a) a = v; }
+    const lvl = 20 * Math.log10(a + 1e-9);
+    const over = lvl - thresh;
+    let target;
+    if (2 * over < -knee) target = 0;
+    else if (2 * Math.abs(over) <= knee) target = (1 - 1 / ratio) * ((over + knee / 2) ** 2) / (2 * knee);
+    else target = (1 - 1 / ratio) * over;
+    const k = target > gr ? atk : rel;
+    gr = k * gr + (1 - k) * target;
+    const g = Math.pow(10, -gr / 20);
+    chs.forEach((c, ch) => { out[ch][i] = c[i] * g; });
+  }
+  return out;
+}
+
+// ---- brickwall ceiling limiter, ~2 ms look-ahead, 80 ms release ----
+function brickwall(chs, sr, ceil) {
+  const n = chs[0].length, N = Math.max(8, Math.round(0.002 * sr));
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let a = 0;
+    for (const c of chs) { const v = Math.abs(c[i]); if (v > a) a = v; }
+    g[i] = a > ceil ? ceil / a : 1;
+  }
+  const m = new Float32Array(n);
+  const dq = []; let head = 0;
+  for (let j = 0; j < n + N - 1; j++) {
+    if (j < n) { while (dq.length > head && g[dq[dq.length - 1]] >= g[j]) dq.pop(); dq.push(j); }
+    const centre = j - (N - 1);
+    if (centre >= 0) { while (dq[head] < centre - (N - 1)) head++; m[centre] = g[dq[head]]; }
+  }
+  const rel = 1 - Math.exp(-1 / (0.08 * sr));
+  let sum = 0, prev = 1;
+  const out = chs.map(() => new Float32Array(n));
+  for (let i = 0; i < n; i++) {
+    sum += m[i]; if (i >= N) sum -= m[i - N];
+    const gs = sum / Math.min(N, i + 1);
+    prev = Math.min(gs, prev + (1 - prev) * rel);
+    chs.forEach((c, ch) => { out[ch][i] = c[i] * prev; });
+  }
+  return out;
+}
+
+// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), width (0-2),
+//         monoBass (bool), target (LUFS, null = just peak-normalise), ceiling (dB) }
+// Returns { buffer, info: { before, after (LUFS), peakDb } }.
+export function master(buf, opts = {}) {
+  const sr = buf.sampleRate;
+  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, width: 1, monoBass: false, target: null, ceiling: -1, ...opts };
+  let chs = stereo(buf).map((c) => c.slice());
+  const before = loudness({ sampleRate: sr, channels: chs });
+
+  if (o.lowCut > 0) { const f = biquad("hp", sr, o.lowCut); chs = chs.map((c) => run(run(c, f), f)); }
+  const stages = [];
+  if (o.bass) stages.push(biquad("lowshelf", sr, 100, o.bass));
+  if (o.mid) stages.push(biquad("peak", sr, 1000, o.mid, 0.7));
+  if (o.treble) stages.push(biquad("highshelf", sr, 8000, o.treble));
+  for (const st of stages) chs = chs.map((c) => run(c, st));
+
+  if (o.glue > 0) chs = compress(chs, sr, o.glue);
+
+  if (o.width !== 1 || o.monoBass) {
+    const n = chs[0].length, M = new Float32Array(n), S = new Float32Array(n);
+    for (let i = 0; i < n; i++) { M[i] = (chs[0][i] + chs[1][i]) / 2; S[i] = (chs[0][i] - chs[1][i]) / 2; }
+    let side = S;
+    if (o.monoBass) { const f = biquad("hp", sr, 120); side = run(run(S, f), f); }
+    const L = new Float32Array(n), R = new Float32Array(n);
+    for (let i = 0; i < n; i++) { L[i] = M[i] + side[i] * o.width; R[i] = M[i] - side[i] * o.width; }
+    chs = [L, R];
+  }
+
+  const ceil = Math.pow(10, o.ceiling / 20);
+  const scale = (g) => chs.map((c) => { const y = new Float32Array(c.length); for (let i = 0; i < y.length; i++) y[i] = c[i] * g; return y; });
+  let out;
+  if (o.target === null || o.target === undefined) {
+    const p = peakOf(chs);
+    out = p > 0 ? scale(ceil / p) : chs;
+  } else {
+    // push up to the target loudness, limiting at the ceiling; correct a few times because limiting costs level
+    const l0 = loudness({ sampleRate: sr, channels: chs });
+    if (!Number.isFinite(l0)) out = chs;
+    else {
+      let gDb = Math.min(o.target - l0, 24);
+      for (let it = 0; it < 4; it++) {
+        out = brickwall(scale(Math.pow(10, gDb / 20)), sr, ceil);
+        const l = loudness({ sampleRate: sr, channels: out });
+        if (!Number.isFinite(l) || Math.abs(l - o.target) < 0.3) break;
+        gDb = Math.min(gDb + (o.target - l), 24);
+      }
+    }
+  }
+  const buffer = { sampleRate: sr, channels: out };
+  return { buffer, info: { before, after: loudness(buffer), peakDb: 20 * Math.log10(peakOf(out) || 1e-9) } };
+}
