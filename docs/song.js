@@ -28,6 +28,8 @@ export const defaults = {
   toggleFilter: 0,   // how many random filter dips per track
   kick: 0,           // synth kick hits per bar (0 = none)
   tapestop: 0,       // how many tape stops per track
+  dubThrow: 0,       // how many dub delay throws per track
+  limiter: 0,        // 0-1, how hard the track is limited
   filterSweep: true, // low-pass opens up across the song
 };
 
@@ -199,7 +201,10 @@ export async function generateSong(cfg, samples, onProgress) {
     if (to.bitcrush > 0) buf = dsp.bitcrush(buf, rng, to.bitcrush);
     if (to.reverb > 0) buf = dsp.reverb(buf, to.reverb);
     if (to.kick > 0) buf = dsp.kick(buf, o.tempo, rng, to.kick);
+    // the two newest effects draw random numbers last, so they never shift older seeds
+    if (to.dubThrow > 0) buf = dsp.dubThrow(buf, o.tempo, rng, to.dubThrow);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
+    if (to.limiter > 0) buf = dsp.limiter(buf, to.limiter);
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }
 
