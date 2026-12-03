@@ -94,7 +94,7 @@ function formName(pattern) {
 for (const s of SECTIONS) {
   const el = document.createElement("details");
   el.className = "card sec";
-  el.open = true;
+  el.open = false; // everything starts collapsed so the whole tool fits on screen
   el.innerHTML = `
     <summary><h2>${s.label}</h2><span class="count" id="count-${s.id}"></span></summary>
     <div class="chips" id="chips-${s.id}"></div>
