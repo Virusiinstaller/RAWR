@@ -105,6 +105,10 @@ Not every effect suits every sound, so a section only shows the ones that fit it
 
 The slider chances are rolled for every beat, and the same seed gives the same result. The web versions are simpler and will not sound identical to the SuperCollider ones.
 
+## mastering
+
+New in RAWR, and not part of raw. The **Mastering** panel sits below the Generate, Play and Download buttons and works on the finished mix, so you can change it and press Play again without generating a new song. In order: a **low cut** (two steps, removes rumble), **bass, mids and treble** tone controls (about 100 Hz, 1 kHz and 8 kHz, up to 6 dB either way), a **glue compressor** (soft knee, stereo-linked, 20 ms attack, 150 ms release, more threshold and ratio as you turn it up), **stereo width** with an option to keep everything below 120 Hz in mono, and a **loudness target** (streaming -14, loud -11 or club -9 LUFS, measured the same way as auto-level) followed by a 2 ms look-ahead ceiling limiter at -1 dB. The panel shows the loudness and peak you ended up with. Mastering is on by default (low cut 30 Hz, glue 0.25, bass in mono, -11 LUFS); untick it to get the song as generated. It is applied to Play, **Download full song** and the full song in the zip. Stems stay unmastered and add up to the unmastered mix.
+
 ## how it differs from raw
 
 | | raw (original) | RAWR |
