@@ -2,6 +2,7 @@
 import * as dsp from "./dsp.js";
 import { applyTransitions } from "./transitions.js";
 import { loudness, peak, levelGains } from "./level.js";
+import { applyEq } from "./eq.js";
 
 export const defaults = {
   tempo: 165,        // beats per minute
@@ -204,6 +205,7 @@ export async function generateSong(cfg, samples, onProgress) {
     // the two newest effects draw random numbers last, so they never shift older seeds
     if (to.dubThrow > 0) buf = dsp.dubThrow(buf, o.tempo, rng, to.dubThrow);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
+    if (to.eq && to.eq !== "off") buf = applyEq(buf, track.name, to.eq);
     if (to.limiter > 0) buf = dsp.limiter(buf, to.limiter);
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }

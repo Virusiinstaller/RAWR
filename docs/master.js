@@ -4,12 +4,14 @@
 import { loudness } from "./level.js";
 
 // ---- biquads (RBJ cookbook) ----
-function biquad(type, sr, f0, gainDb = 0, Q = 0.7071) {
+export function biquad(type, sr, f0, gainDb = 0, Q = 0.7071) {
   const w = (2 * Math.PI * f0) / sr, cw = Math.cos(w), sw = Math.sin(w);
   const A = Math.pow(10, gainDb / 40), alpha = sw / (2 * Q);
   let b0, b1, b2, a0, a1, a2;
   if (type === "hp") {
     b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha;
+  } else if (type === "lp") {
+    b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha;
   } else if (type === "peak") {
     b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A;
   } else {
@@ -24,7 +26,7 @@ function biquad(type, sr, f0, gainDb = 0, Q = 0.7071) {
   }
   return { b: [b0 / a0, b1 / a0, b2 / a0], a: [a1 / a0, a2 / a0] };
 }
-function run(x, c) {
+export function run(x, c) {
   const y = new Float32Array(x.length);
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   for (let i = 0; i < x.length; i++) {

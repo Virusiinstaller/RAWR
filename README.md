@@ -58,6 +58,20 @@ In schollz's original, the song's bars are shared equally between the letters of
 - **Even split** resets the parts to equal lengths, and **Randomise lengths** picks a mix of short and long parts that adds up to about the same number of bars.
 - Every section whose structure has the same number of parts as the master uses these lengths, so the sections stay in time. A section with a different number of parts splits the total bars equally, as in the original.
 
+## EQ presets
+
+New in RAWR. Each section's Effects panel starts with an **EQ preset** chosen for that kind of sound; pick another or Off. It is applied to the section's own track, before the limiter and the section gain, so the mastering panel then works on the balanced mix. Cuts are 12 dB per octave; shelves and bells are gentle (2 to 3 dB).
+
+| section | presets (the first is the starting one) |
+|---|---|
+| Drums | Punch (tight lows, less boxiness), Crisp, Dark lo-fi |
+| Bass | Clean sub (no mud, no fizz), Warm, Growl |
+| Chords | Make room (leaves space for bass and vocals), Warm, Airy |
+| Melody | Present, Soft |
+| Strings | Lush, Thin tape |
+| Vocals | Clear (cuts mud, adds presence), Radio, Dark |
+| FX | Bright, Dark, Telephone |
+
 ## transitions
 
 In schollz's original, one part simply stops and the next starts. RAWR can soften the change. In the song settings, **Transitions between parts** has **How long** (1, 2, 4 or 8 beats at the end of a part), **How often** (the chance a change gets one) and **Only when the part changes** (skips A to A). Each section has a **Transitions** list of what it may do:
