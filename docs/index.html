@@ -80,6 +80,11 @@
 
   <details class="card sec master-panel">
     <summary><h2>Mastering</h2><span class="count" id="mCount">on</span></summary>
+    <h3>One-tap style</h3>
+    <p class="note">Sets every section's EQ preset and all the mastering controls for the style. You can still change anything afterwards.</p>
+    <div class="buttons style-row" id="styleRow"></div>
+    <p class="note" id="styleNote"></p>
+    <h3>Mastering</h3>
     <label class="check auto"><input type="checkbox" id="mOn" checked> Apply mastering to Play and Download full song</label>
     <p class="note">Works on the finished mix, so you can change it and press Play again without generating a new song. The stems stay unmastered and still add up to the unmastered mix.</p>
     <div class="grid">
@@ -123,6 +128,8 @@
       <dd>Measures how loud each sample is (using a perceived-loudness scale, LUFS) and nudges the quiet or loud ones towards the typical level of the other samples in the <em>same</em> section, so one quiet vocal or hot drum loop doesn't stick out. Sections are not matched to each other; use the section volume for that. Boosts are limited to 15 dB and never push a sample into clipping. The dB shown on a sample is how much it will be changed.</dd>
       <dt>Keep pitch when fitting to the tempo</dt>
       <dd>Every loop has to be squeezed or stretched to fit your tempo. By default this speeds the sound up or down like a record, so a loop that is slower than your tempo comes out higher in pitch. Each section has its own tick box (in its Effects panel) to time-stretch the loop instead, so it keeps its pitch. Tick it for melodic sounds such as chords, strings and vocals; drums often sound better left alone. It takes a little longer to build, and big changes (more than about 30% either way) can sound smeared or slightly phasey, especially on drums. Small stretches are clean.</dd>
+      <dt>One-tap styles</dt>
+      <dd>In the Mastering panel, <strong>Jungle</strong>, <strong>Breakcore</strong>, <strong>Drum &amp; Bass</strong> and <strong>Two-Step</strong> set every section's EQ preset and all the mastering controls in one tap. Jungle keeps a tight, sub-heavy low end. Breakcore is brighter and harder, with more compression. Drum &amp; Bass is clean and wide. Two-Step is warmer and softer, at a slightly lower loudness. They only change the EQ and mastering, so tempo, effects and samples stay as you set them, and you can adjust anything afterwards.</dd>
       <dt>Mastering</dt>
       <dd>Finishing touches on the whole song, in this order. <strong>Low cut</strong> removes rumble below the chosen frequency. <strong>Bass, Mids and Treble</strong> are simple tone controls (up to 6 dB either way, around 100 Hz, 1 kHz and 8 kHz). <strong>Glue compression</strong> gently turns down the loudest moments so the sections sit together. <strong>Stereo width</strong> narrows (below 1) or widens (above 1) the sound, and <strong>keep the bass in the middle</strong> keeps everything below 120 Hz in mono, as clubs prefer. <strong>Loudness target</strong> raises the song to a perceived loudness (LUFS), and a limiter stops the peaks going above -1 dB. The panel shows the result. Louder targets squash the dynamics more.</dd>
       <dt>EQ presets</dt>

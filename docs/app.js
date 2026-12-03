@@ -5,7 +5,7 @@ import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
 import { detectBars } from "./detect.js";
 import { master } from "./master.js";
-import { EQ_PRESETS, EQ_DEFAULT } from "./eq.js";
+import { EQ_PRESETS, EQ_DEFAULT, STYLES } from "./eq.js";
 import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
 
@@ -545,6 +545,30 @@ $("mReset").addEventListener("click", () => {
   updateMasterInfo();
 });
 updateMasterInfo();
+
+// ---- one-tap styles: every section's EQ preset plus the mastering controls ----
+for (const st of STYLES) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ghost";
+  btn.textContent = st.label;
+  btn.addEventListener("click", () => {
+    for (const s of SECTIONS) {
+      const id = st.eq[s.id];
+      if (!id) continue;
+      s.settings.eq = id;
+      const sel = document.querySelector(`#fx-${s.id} label.eq select`);
+      if (sel) sel.value = id;
+    }
+    const m = st.m;
+    $("mLow").value = m.low; $("mBass").value = m.bass; $("mMid").value = m.mid; $("mTreble").value = m.treble;
+    $("mGlue").value = m.glue; $("mWidth").value = m.width; $("mMono").checked = m.mono;
+    $("mTarget").value = m.target; $("mOn").checked = true;
+    $("styleNote").textContent = `${st.label} applied: EQ preset on all sections and mastering set.`;
+    updateMasterInfo();
+  });
+  $("styleRow").appendChild(btn);
+}
 
 function stop() {
   if (source) { try { source.stop(); } catch (_) {} source = null; }
