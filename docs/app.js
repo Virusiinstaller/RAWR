@@ -5,6 +5,7 @@ import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
 import { detectBars } from "./detect.js";
 import { master } from "./master.js";
+import { EQ_PRESETS, EQ_DEFAULT } from "./eq.js";
 import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
 
@@ -142,6 +143,14 @@ for (const s of SECTIONS) {
 // Effect sliders and switches for one section. They write into s.settings.
 function buildEffects(s) {
   const box = $(`fx-${s.id}`);
+  // EQ preset chosen to suit this sound
+  if (s.settings.eq === undefined) s.settings.eq = EQ_DEFAULT[s.id] || "off";
+  const eqLabel = document.createElement("label");
+  eqLabel.className = "eq";
+  eqLabel.innerHTML = `EQ preset <select>${[["off", "Off"], ...(EQ_PRESETS[s.id] || []).map((p) => [p.id, p.label])]
+    .map(([id, name]) => `<option value="${id}" ${s.settings.eq === id ? "selected" : ""}>${name}</option>`).join("")}</select>`;
+  eqLabel.querySelector("select").addEventListener("change", (e) => { s.settings.eq = e.target.value; });
+  box.appendChild(eqLabel);
   for (const fx of EFFECTS) {
     if (!fits(fx, s)) continue; // some effects do not suit some sounds
     const label = document.createElement("label");
