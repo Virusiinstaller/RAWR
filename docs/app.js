@@ -221,17 +221,63 @@ function renderPartLengths() {
 }
 
 // A strip showing the parts side by side, widths in proportion to their bars.
-function renderTimeline() {
-  const letters = clean($("master-structure").value).split("");
-  const el = $("timeline");
+function drawTimeline(el, lengths, letters) {
   el.innerHTML = "";
-  partLengths.forEach((bars, i) => {
+  lengths.forEach((bars, i) => {
     const seg = document.createElement("span");
     seg.style.flexGrow = bars;
     seg.style.background = `hsl(${((letters[i] || "A").charCodeAt(0) - 65) * 47 % 360} 45% 38%)`;
     seg.textContent = letters[i] || "";
     el.appendChild(seg);
   });
+  const head = document.createElement("div"); // the playhead, moved while the song plays
+  head.className = "playhead";
+  el.appendChild(head);
+}
+function renderTimeline() {
+  drawTimeline($("timeline"), partLengths, clean($("master-structure").value).split(""));
+}
+
+// ---- playhead: shows where the song is up to on the part strips ----
+let songParts = null;   // the part lengths the current song was built with
+let playStart = 0;      // AudioContext time when playing began
+let playDuration = 0;
+let rafId = 0;
+function drawNowStrip() {
+  const lengths = songParts.bars, letters = songParts.letters;
+  drawTimeline($("nowstrip"), lengths, letters);
+  $("nowstrip").hidden = false;
+}
+function placePlayheads(frac) {
+  for (const el of [$("timeline"), $("nowstrip")]) {
+    const head = el.querySelector(".playhead");
+    if (!head || !songParts) continue;
+    const segs = el.querySelectorAll("span");
+    const total = songParts.bars.reduce((a, b) => a + b, 0);
+    let pos = frac * total, x;
+    if (segs.length === songParts.bars.length && segs.length) {
+      let i = 0;
+      while (i < segs.length - 1 && pos > songParts.bars[i]) { pos -= songParts.bars[i]; i++; }
+      x = segs[i].offsetLeft + Math.min(1, pos / songParts.bars[i]) * segs[i].offsetWidth;
+    } else {
+      x = frac * el.clientWidth; // the strip no longer matches this song
+    }
+    head.style.transform = `translateX(${x}px)`;
+    head.style.display = "block";
+  }
+}
+function hidePlayheads() {
+  cancelAnimationFrame(rafId);
+  for (const el of [$("timeline"), $("nowstrip")]) {
+    const h = el.querySelector(".playhead");
+    if (h) h.style.display = "none";
+  }
+}
+function tickPlayhead() {
+  if (!source) return;
+  const frac = Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration));
+  placePlayheads(frac);
+  rafId = requestAnimationFrame(tickPlayhead);
 }
 
 // Random lengths: mostly 4, 8 and 16 bars, scaled to about the current total.
@@ -494,6 +540,7 @@ updateMasterInfo();
 function stop() {
   if (source) { try { source.stop(); } catch (_) {} source = null; }
   $("play").textContent = "Play";
+  hidePlayheads();
 }
 
 $("generate").addEventListener("click", () => {
@@ -502,7 +549,13 @@ $("generate").addEventListener("click", () => {
   setTimeout(async () => {
     try {
       const t0 = performance.now();
-      song = await generateSong(buildConfig(), samples, status);
+      const cfg = buildConfig();
+      song = await generateSong(cfg, samples, status);
+      songParts = {
+        bars: partLengths.length ? partLengths.slice() : [cfg.bars],
+        letters: partLengths.length ? clean($("master-structure").value).split("") : ["A"],
+      };
+      drawNowStrip();
       $("play").disabled = false;
       $("download").disabled = false;
       showStems();
@@ -526,8 +579,12 @@ $("play").addEventListener("click", () => {
   source = c.createBufferSource();
   source.buffer = buf;
   source.connect(c.destination);
-  source.onended = () => { source = null; $("play").textContent = "Play"; };
+  source.onended = () => { source = null; $("play").textContent = "Play"; hidePlayheads(); };
   source.start();
+  playStart = c.currentTime;
+  playDuration = buf.duration;
+  cancelAnimationFrame(rafId);
+  tickPlayhead();
   $("play").textContent = "Stop";
 });
 

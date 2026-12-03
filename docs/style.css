@@ -113,3 +113,9 @@ details.sec[open] > summary h2::before { content: "▾"; }
 .master-panel select { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c1c; color: #eee; border: 1px solid #333; border-radius: 8px; font-size: 1rem; }
 .master-panel #mInfo { color: #9ab; }
 .master-panel #mReset { margin-top: 6px; }
+
+/* playhead on the part strips */
+.timeline { position: relative; }
+.timeline .playhead { display: none; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px #fff; pointer-events: none; will-change: transform; }
+.timeline.mini { height: 18px; margin: 4px 0 12px; }
+.timeline.mini[hidden] { display: none; }
