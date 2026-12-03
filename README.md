@@ -79,7 +79,7 @@ The seed and the bar where the change falls decide whether a change gets a trans
 
 Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Bass, Vocals and FX are my own guesses (bass gets a light sidechain pump and tape saturation).
 
-Not every effect suits every sound, so a section only shows the ones that fit it: snare roll is Drums only; chop is Drums, Vocals and Melody; sidechain pump is Bass, Chords, Strings and Melody; reverb is not offered on Drums or Bass; echo in the gaps is Melody, Strings and Vocals; reverse and reverse reverb are not offered on Bass; bitcrush is not offered on Bass, Chords or Strings; the synth kick is Drums only. Also: pitch jump and slow down are not offered on Bass; jump (swap a beat) is not offered on Chords or Strings, where it can land on the wrong chord; tape stops are offered on Drums, Melody and Vocals; stutter is capped at 0.1 on Bass, Chords and Strings.
+Not every effect suits every sound, so a section only shows the ones that fit it: snare roll is Drums only; chop is Drums, Vocals and Melody; sidechain pump is Bass, Chords, Strings and Melody; reverb is not offered on Drums or Bass; echo in the gaps is Melody, Strings and Vocals; reverse and reverse reverb are not offered on Bass; bitcrush is not offered on Bass, Chords or Strings; the synth kick is Drums only. Dub delay throw is offered on Drums, Chords, Melody and Vocals (not Bass or Strings, where echoes smear), and the limiter on Drums, Bass and Vocals. Also: pitch jump and slow down are not offered on Bass; jump (swap a beat) is not offered on Chords or Strings, where it can land on the wrong chord; tape stops are offered on Drums, Melody and Vocals; stutter is capped at 0.1 on Bass, Chords and Strings.
 
 | effect | what it does | from |
 |---|---|---|
@@ -95,6 +95,8 @@ Not every effect suits every sound, so a section only shows the ones that fit it
 | Reverb | reverb on the whole track | `raw.sc` reverberate (a Freeverb style reverb here) |
 | Tape saturation | warm saturation and a gentle filter | `raw.sc` tapedeck |
 | Echo in the gaps | a two-beat echo fills any silence | `raw.sc` oneworddelay |
+| Dub delay throw | at a few bar lines the last beat is thrown into a dotted-eighth echo (each repeat quieter and darker) while the dry sound ducks; a slider on Drums, Chords, Melody and Vocals | new in RAWR |
+| Limiter | holds peaks at a ceiling with a 2 ms look-ahead and slow release, so the body of the sound gets denser without clipping; the peak level is kept, so only the density changes; a slider on Drums, Bass and Vocals | new in RAWR |
 | Tape stops | the tape slows a little and recovers, a set number per track (a slider on Drums, Melody and Vocals) | `raw.sc` tapestop |
 | Bitcrush bursts | now and then the sound is crunched (lower sample rate, 8 bits) for a second or two | `raw.sc` bitcrush |
 | Random mutes | the sound drops out for 2 to 32 beats, with a fade out and in | `raw.sc` toggle |

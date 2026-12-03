@@ -12,10 +12,10 @@ import { describe, randomStructure } from "./structures.js";
 // odds are the example's own values for each track.
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, transitions: ["stutter", "mute"], structure: "ABCDEFG", gain: 0,
-    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapestop: 1, tapedeck: true } },
+    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapestop: 1, dubThrow: 1, limiter: 0.3, tapedeck: true } },
   // Bass is not in schollz's example config: an extra RAWR section.
   { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
-    settings: { probStutter: 0.05, sidechain: 0.4, tapedeck: true } },
+    settings: { probStutter: 0.05, sidechain: 0.4, limiter: 0.3, tapedeck: true } },
   { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: false,
     settings: { probStutter: 0.1 } },
   { id: "melody", label: "Melody",  folder: 2, transitions: ["swell", "tapestop", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
@@ -24,7 +24,7 @@ const SECTIONS = [
     settings: { probStutter: 0.1, probReverse: 0.01, probJump: 0.001, probRereverb: 0.05, oneWordDelay: true } },
   // Vocals and FX are also not in schollz's example config.
   { id: "vocals", label: "Vocals", folder: 4, transitions: ["tail", "swell", "stutter", "stagger"], structure: "ABCDEFG", gain: -2.5,
-    settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, tapestop: 1, oneWordDelay: true, reverb: 0.15 } },
+    settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, tapestop: 1, dubThrow: 1, limiter: 0.3, oneWordDelay: true, reverb: 0.15 } },
   { id: "fx", label: "FX", folder: 5, transitions: ["riser", "swell"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03, probRereverb: 0.05, reverb: 0.25 } },
 ];
@@ -42,11 +42,13 @@ const EFFECTS = [
   { key: "probRoll",     label: "Snare roll", only: ["drums"] },
   { key: "sidechain",    label: "Sidechain pump", only: ["bass", "chords", "strings", "melody"] },
   { key: "reverb",       label: "Reverb", not: ["drums", "bass"] },
+  { key: "limiter",      label: "Limiter (denser, louder body)", only: ["drums", "bass", "vocals"] },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
   { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: ["drums"] },
   { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1, not: ["bass", "chords", "strings"] },
   { key: "toggle",       label: "Random mutes per track",    max: 8, step: 1 },
   { key: "toggleFilter", label: "Random filter dips per track", max: 8, step: 1 },
+  { key: "dubThrow",     label: "Dub delay throws per track", max: 4, step: 1, only: ["drums", "chords", "melody", "vocals"] },
   { key: "tapestop",     label: "Tape stops per track", max: 4, step: 1, only: ["drums", "melody", "vocals"] },
 ];
 // An effect lists the sections it suits (only) or the ones it does not (not).

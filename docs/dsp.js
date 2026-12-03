@@ -706,3 +706,133 @@ export function kick(buf, tempo, rng, hitsPerBar = 4, duck = 0.5) {
   }
   return mapChannels(buf, (c) => c.map((v, i) => v * gain[i] + kickSig[i]));
 }
+
+// Dub delay throw: at a few random bar lines, the last beat is thrown into a
+// tempo-synced echo (a dotted eighth, each repeat quieter and darker), and the
+// dry sound ducks for a moment so the echoes can be heard. The rest of the
+// track is untouched. Length is unchanged. `times` is how many throws.
+export function dubThrow(buf, tempo, rng, times = 1) {
+  const sr = buf.sampleRate;
+  const len = length(buf);
+  const beat = Math.round((60 / tempo) * sr);
+  const bars = Math.floor(len / (4 * beat));
+  const out = { sampleRate: sr, channels: buf.channels.map((c) => c.slice()) };
+  if (bars < 2) return out;
+  const used = new Set();
+  const echoT = Math.round(beat * 0.75);
+  const repeats = 5, fb = 0.62;
+  for (let e = 0; e < Math.floor(times); e++) {
+    // the throw happens at the end of bar `bar`, never on the first bar
+    let bar = 1 + Math.floor(rng() * (bars - 1));
+    for (let tries = 0; used.has(bar) && tries < bars; tries++) bar = 1 + ((bar) % (bars - 1));
+    used.add(bar);
+    const start = bar * 4 * beat - beat;        // the last beat of the previous bar
+    const end = start + beat;
+    const tail = Math.min(len - end, 3 * beat);
+    const duckLen = Math.min(len - end, 2 * beat);
+    buf.channels.forEach((src, ch) => {
+      const o = out.channels[ch];
+      // the thrown piece, softened at both edges
+      const piece = new Float32Array(beat);
+      for (let i = 0; i < beat; i++) {
+        const w = Math.min(1, i / 64, (beat - 1 - i) / 64);
+        piece[i] = src[start + i] * w;
+      }
+      let lp = 0;
+      let gain = fb;
+      let cur = piece;
+      for (let r = 1; r <= repeats && gain > 0.02; r++) {
+        // each repeat is a little darker
+        const a = 1 - Math.exp((-2 * Math.PI * (5000 / r)) / sr);
+        const next = new Float32Array(beat);
+        lp = 0;
+        for (let i = 0; i < beat; i++) { lp += a * (cur[i] - lp); next[i] = lp; }
+        cur = next;
+        const at = start + r * echoT;
+        for (let i = 0; i < beat; i++) {
+          const k = at + i;
+          if (k >= len) break;
+          o[k] += cur[i] * gain;
+        }
+        gain *= fb;
+      }
+      // duck the dry sound after the throw (short ramps)
+      const ramp = Math.round(0.02 * sr);
+      for (let i = 0; i < duckLen; i++) {
+        const edge = Math.min(1, i / ramp, (duckLen - 1 - i) / ramp);
+        const g = 1 - 0.75 * edge;
+        o[end + i] = src[end + i] * g + (o[end + i] - src[end + i]);
+      }
+    });
+  }
+  return out;
+}
+
+// Limiter: pushes the level up by `amount` * 10 dB, then holds the peaks at a
+// ceiling with a short look-ahead (about 2 ms) and a slower release, so the
+// body of the sound gets denser without clipping. The result is scaled back to
+// the original peak level, so only the density changes. amount 0 does nothing.
+export function limiter(buf, amount = 0.3) {
+  if (!(amount > 0)) return buf;
+  const sr = buf.sampleRate;
+  const len = length(buf);
+  const N = Math.max(8, Math.round(0.002 * sr));
+  const drive = Math.pow(10, (amount * 10) / 20);
+  const ceil = 0.9;
+  let inPeak = 0;
+  const env = new Float32Array(len); // peak across channels, after drive
+  buf.channels.forEach((c) => {
+    for (let i = 0; i < len; i++) {
+      const a = Math.abs(c[i]);
+      if (a > inPeak) inPeak = a;
+      const v = a * drive;
+      if (v > env[i]) env[i] = v;
+    }
+  });
+  if (inPeak === 0) return buf;
+  const g = new Float32Array(len);
+  for (let i = 0; i < len; i++) g[i] = env[i] > ceil ? ceil / env[i] : 1;
+  // sliding minimum over [j-N+1, j+N-1], then a box average over the last N
+  const m = new Float32Array(len);
+  const dq = []; // indices with increasing g
+  let head = 0;
+  for (let j = 0; j < len + N - 1; j++) {
+    if (j < len) {
+      while (dq.length > head && g[dq[dq.length - 1]] >= g[j]) dq.pop();
+      dq.push(j);
+    }
+    const centre = j - (N - 1);
+    if (centre >= 0) {
+      while (dq[head] < centre - (N - 1)) head++;
+      m[centre] = g[dq[head]];
+    }
+  }
+  const gs = new Float32Array(len);
+  let sum = 0;
+  for (let i = 0; i < len; i++) {
+    sum += m[i];
+    if (i >= N) sum -= m[i - N];
+    gs[i] = sum / Math.min(N, i + 1);
+  }
+  // release: gain may only recover slowly
+  const rel = 1 - Math.exp(-1 / (0.08 * sr));
+  let prev = 1, outPeak = 0;
+  const gf = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const rec = prev + (1 - prev) * rel;
+    prev = Math.min(gs[i], rec);
+    gf[i] = prev;
+  }
+  const out = buf.channels.map((c) => {
+    const o = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      o[i] = c[i] * drive * gf[i];
+      const a = Math.abs(o[i]);
+      if (a > outPeak) outPeak = a;
+    }
+    return o;
+  });
+  const back = outPeak > 0 ? inPeak / outPeak : 1;
+  out.forEach((o) => { for (let i = 0; i < len; i++) o[i] *= back; });
+  return { sampleRate: sr, channels: out };
+}
