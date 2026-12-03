@@ -56,6 +56,7 @@ const EFFECTS = [
 // An effect lists the sections it suits (only) or the ones it does not (not).
 const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.not.includes(s.id));
 const SWITCHES = [
+  { key: "keepPitch",    label: "Keep pitch when fitting to the tempo" },
   { key: "tapedeck",     label: "Tape saturation" },
   { key: "oneWordDelay", label: "Echo in the gaps", only: ["melody", "strings", "vocals"] },
 ];
@@ -81,7 +82,6 @@ function getCtx() {
 }
 const autoBars = () => $("autoBars").checked;
 const autoLevel = () => $("autoLevel").checked;
-const keepPitch = () => $("keepPitch").checked;
 const neededCount = (structure) => new Set(structure.split("")).size;
 
 // The structure a section really uses: the master's, or its own when unlinked.
@@ -482,7 +482,6 @@ function buildConfig() {
     loopBars: DEFAULT_LOOP_BARS,
     autoBars: autoBars(),
     autoLevel: autoLevel(),
-    keepPitch: keepPitch(),
     transitions: {
       enabled: $("trOn").checked,
       beats: Number($("trBeats").value),
