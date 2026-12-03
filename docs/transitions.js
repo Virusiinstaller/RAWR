@@ -8,13 +8,14 @@
 import * as dsp from "./dsp.js";
 
 export const KINDS = [
+  // `only` lists the sections a transition suits; `not` lists the ones it does not.
   { key: "filter",   label: "Filter closes" },
-  { key: "stutter",  label: "Stutter build-up" },
-  { key: "swell",    label: "Reverse swell" },
-  { key: "tapestop", label: "Tape stop" },
+  { key: "stutter",  label: "Stutter build-up", only: ["drums", "melody", "vocals"] },
+  { key: "swell",    label: "Reverse swell", not: ["drums", "bass"] },
+  { key: "tapestop", label: "Tape stop", only: ["drums", "melody", "vocals"] },
   { key: "mute",     label: "Mute gap" },
-  { key: "tail",     label: "Reverb tail into next part" },
-  { key: "riser",    label: "Riser" },
+  { key: "tail",     label: "Reverb tail into next part", not: ["drums", "bass"] },
+  { key: "riser",    label: "Riser", only: ["fx"] },
   { key: "stagger",  label: "Late entry in next part" },
 ];
 

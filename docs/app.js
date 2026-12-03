@@ -329,6 +329,7 @@ $("randomLengths").addEventListener("click", () => {
 function buildTransitions(s) {
   const box = $(`tr-${s.id}`);
   for (const k of KINDS) {
+    if (!fits(k, s)) continue; // some transitions do not suit some sounds
     const label = document.createElement("label");
     label.className = "check";
     label.innerHTML = `<input type="checkbox" ${s.transitions.includes(k.key) ? "checked" : ""}> ${k.label}`;
@@ -463,7 +464,7 @@ function buildConfig() {
     gain: Number($(`gain-${s.id}`).value) || 0,
     pool: files[s.id].map((n) => `${s.id}/${n}`),
     settings: sectionSettings(s),
-    transitions: s.transitions,
+    transitions: s.transitions.filter((key) => fits(KINDS.find((k) => k.key === key) || {}, s)),
   }));
   return {
     tempo: Number($("tempo").value),

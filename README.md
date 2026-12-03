@@ -75,6 +75,8 @@ In schollz's original, one part simply stops and the next starts. RAWR can softe
 
 The seed and the bar where the change falls decide whether a change gets a transition, so sections that change at the same bar agree. Each section then picks its own kind from the ones ticked. A mute gap also carries a reverb tail if Reverb tail is ticked too. Every join between parts is also smoothed with a very short (8 ms) fade, with or without transitions. Starting ticks: Drums stutter and mute, Bass mute and filter, Chords filter, swell and tail, Melody and Strings swell, tape stop or filter, tail and late entry, Vocals tail, swell, stutter and late entry, FX riser and swell. These are new in RAWR and not in schollz's raw.
 
+Not every transition suits every sound, so a section only offers the ones that fit: stutter build-up and tape stop are for Drums, Melody and Vocals; reverse swell and reverb tail are not offered on Drums or Bass (they smear the rhythm and muddy the low end); the riser is FX only.
+
 ## effects
 
 Each section has an **Effects** panel. The sliders go from 0 to 1 and the switches are on or off. The starting values for Drums, Chords, Melody and Strings come from the example config in schollz/raw. Bass, Vocals and FX are my own guesses (bass gets a light sidechain pump and tape saturation).
