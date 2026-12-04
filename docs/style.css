@@ -125,3 +125,5 @@ label.eq select { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c
 
 /* EQ chart in the help */
 img.eqimg { display: block; width: 100%; height: auto; margin: 10px 0; border-radius: 8px; }
+
+.master-panel #bInfo { white-space: pre-line; }

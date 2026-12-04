@@ -5,6 +5,7 @@ import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
 import { detectBars } from "./detect.js";
 import { master } from "./master.js";
+import { balance } from "./balance.js";
 import { EQ_PRESETS, EQ_DEFAULT, STYLES } from "./eq.js";
 import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
@@ -505,13 +506,27 @@ function masterOpts() {
     monoBass: $("mMono").checked, target: t === "" ? null : Number(t), ceiling: -1,
   };
 }
-// The song as it will be played and saved (mastered if that is switched on).
+// Auto-balance: the stems re-mixed with each part's levels evened out.
+let balanceCache = { song: null, key: "", result: null };
+function balancedSong() {
+  if (!song || !$("bOn").checked || !song.stems || !song.stems.length || !songParts || !songParts.tempo) return { buffer: song, report: null };
+  const amt = Number($("bAmt").value);
+  if (balanceCache.song !== song || balanceCache.key !== String(amt)) {
+    let peak = 0;
+    for (const c of song.channels) for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > peak) peak = a; }
+    balanceCache = { song, key: String(amt), result: balance(song.stems, songParts, amt, peak || 0.9) };
+  }
+  return balanceCache.result;
+}
+// The song as it will be played and saved (balanced and mastered if those are switched on).
 function finalSong() {
-  if (!song || !$("mOn").checked) return song;
+  if (!song) return song;
+  const base = balancedSong().buffer;
+  if (!$("mOn").checked) return base;
   const opts = masterOpts();
   const key = JSON.stringify(opts);
-  if (masterCache.song !== song || masterCache.key !== key) {
-    masterCache = { song, key, result: master(song, opts) };
+  if (masterCache.song !== base || masterCache.key !== key) {
+    masterCache = { song: base, key, result: master(base, opts) };
   }
   return masterCache.result.buffer;
 }
@@ -524,14 +539,28 @@ function updateMasterInfo() {
   $("mGlueOut").textContent = Number($("mGlue").value).toFixed(2);
   $("mWidthOut").textContent = Number($("mWidth").value).toFixed(2);
   $("mCount").textContent = $("mOn").checked ? "on" : "off";
-  if (!song) { $("mInfo").textContent = "Generate a song to see its loudness."; return; }
+  $("bAmtOut").textContent = Number($("bAmt").value).toFixed(2);
+  if (!song) {
+    $("mInfo").textContent = "Generate a song to see its loudness.";
+    $("bInfo").textContent = "Generate a song to see what it changes.";
+    return;
+  }
+  const bal = balancedSong();
+  if (!$("bOn").checked) $("bInfo").textContent = "Auto-balance is off: the sections keep the levels they were built with.";
+  else if (!bal.report) $("bInfo").textContent = "Nothing to balance.";
+  else if (!bal.report.moved) $("bInfo").textContent = "Already well balanced: no section needed moving.";
+  else {
+    const shown = bal.report.lines.slice(0, 6).join("\n");
+    const more = bal.report.lines.length > 6 ? `\n…and ${bal.report.lines.length - 6} more ${bal.report.lines.length - 6 > 1 ? "parts" : "part"}` : "";
+    $("bInfo").textContent = `Moved ${bal.report.moved} section-parts (largest ${bal.report.max.toFixed(1)} dB).\n${shown}${more}`;
+  }
   if (!$("mOn").checked) { $("mInfo").textContent = "Mastering is off: you get the song as generated."; return; }
   finalSong();
   const i = masterCache.result.info;
   $("mInfo").textContent = `Loudness ${fmtDb(i.after)} LUFS (was ${fmtDb(i.before)}), highest peak ${fmtDb(i.peakDb)} dB.`;
 }
 let masterTimer = null;
-for (const id of ["mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mMono", "mTarget"]) {
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mMono", "mTarget"]) {
   const el = $(id);
   el.addEventListener("input", () => {
     $("mCount").textContent = $("mOn").checked ? "on" : "off";
@@ -543,6 +572,7 @@ $("mReset").addEventListener("click", () => {
   $("mLow").value = M_DEFAULT.low; $("mBass").value = 0; $("mMid").value = 0; $("mTreble").value = 0;
   $("mGlue").value = M_DEFAULT.glue; $("mWidth").value = 1; $("mMono").checked = true;
   $("mTarget").value = M_DEFAULT.target; $("mOn").checked = true;
+  $("bOn").checked = true; $("bAmt").value = 0.7;
   updateMasterInfo();
 });
 updateMasterInfo();
@@ -588,6 +618,8 @@ $("generate").addEventListener("click", () => {
       songParts = {
         bars: partLengths.length ? partLengths.slice() : [cfg.bars],
         letters: partLengths.length ? clean($("master-structure").value).split("") : ["A"],
+        tempo: cfg.tempo,
+        gains: Object.fromEntries(cfg.tracks.map((t) => [t.name, t.gain || 0])),
       };
       drawNowStrip();
       $("play").disabled = false;

@@ -85,6 +85,10 @@
     <p class="note">Sets every section's EQ preset and all the mastering controls for the style. You can still change anything afterwards.</p>
     <div class="buttons style-row" id="styleRow"></div>
     <p class="note" id="styleNote"></p>
+    <h3>Auto-balance the mix</h3>
+    <label class="check auto"><input type="checkbox" id="bOn" checked> Check every part and even out the sections</label>
+    <label>Strength <output id="bAmtOut">0.70</output><input type="range" id="bAmt" min="0" max="1" step="0.05" value="0.7"></label>
+    <p class="note" id="bInfo">Generate a song to see what it changes.</p>
     <h3>Mastering</h3>
     <label class="check auto"><input type="checkbox" id="mOn" checked> Apply mastering to Play and Download full song</label>
     <p class="note">Works on the finished mix, so you can change it and press Play again without generating a new song. The stems stay unmastered and still add up to the unmastered mix.</p>
@@ -133,6 +137,8 @@
       <dd>Every loop has to be squeezed or stretched to fit your tempo. By default this speeds the sound up or down like a record, so a loop that is slower than your tempo comes out higher in pitch. Each section has its own tick box (in its Effects panel) to time-stretch the loop instead, so it keeps its pitch. Tick it for melodic sounds such as chords, strings and vocals; drums often sound better left alone. It takes a little longer to build, and big changes (more than about 30% either way) can sound smeared or slightly phasey, especially on drums. Small stretches are clean.</dd>
       <dt>One-tap styles</dt>
       <dd>In the Mastering panel, <strong>Jungle</strong>, <strong>Breakcore</strong>, <strong>Drum &amp; Bass</strong> and <strong>Two-Step</strong> set every section's EQ preset and all the mastering controls in one tap. Jungle keeps a tight, sub-heavy low end. Breakcore is brighter and harder, with more compression. Drum &amp; Bass is clean and wide. Two-Step is warmer and softer, at a slightly lower loudness. They only change the EQ and mastering, so tempo, effects and samples stay as you set them, and you can adjust anything afterwards.</dd>
+      <dt>Auto-balance the mix</dt>
+      <dd>After a song is built, RAWR measures how loud each section is in every part (using the same perceived-loudness scale as auto-level) and moves each one by up to 3 dB towards a sensible balance for its role. Drums are the reference, vocals and bass sit just under them, then melody, chords, strings and FX. Your own section gain changes are kept. It stops a loud sample burying the others, and stops a part sounding suddenly thin. <strong>Strength</strong> sets how much of the correction is used, and the panel lists what it changed. Like mastering it works on the finished song, so you can change it and press Play again. The stems are not changed.</dd>
       <dt>Mastering</dt>
       <dd>Finishing touches on the whole song, in this order. <strong>Low cut</strong> removes rumble below the chosen frequency. <strong>Bass, Mids and Treble</strong> are simple tone controls (up to 6 dB either way, around 100 Hz, 1 kHz and 8 kHz). <strong>Glue compression</strong> gently turns down the loudest moments so the sections sit together. <strong>Stereo width</strong> narrows (below 1) or widens (above 1) the sound, and <strong>keep the bass in the middle</strong> keeps everything below 120 Hz in mono, as clubs prefer. <strong>Loudness target</strong> raises the song to a perceived loudness (LUFS), and a limiter stops the peaks going above -1 dB. The panel shows the result. Louder targets squash the dynamics more.</dd>
       <dt>EQ presets</dt>
