@@ -85,6 +85,10 @@ New in RAWR. Each section's Effects panel starts with an **EQ preset** chosen fo
 | Vocals | Clear (cuts mud, adds presence), Radio, Dark |
 | FX | Bright, Dark, Telephone |
 
+## intro and outro
+
+New in RAWR. With **First part is an intro and last part is an outro** ticked (the default), the first part of every song builds up and the last part winds down. In the intro each section comes in on a beat and opens up from a dull filter (500 Hz to fully open): FX and strings first, then chords, melody, vocals, drums and bass last. In the outro each section closes its filter and fades over up to four beats, in roughly the reverse order: vocals, melody, bass, drums, chords, strings and FX last, so the song ends in silence. A little seeded jitter changes the order from song to song, and the first section in always starts at the very beginning and the last out always ends at the very end. Songs with one part, or parts shorter than four beats, are left alone. Stems follow the same intro and outro.
+
 ## transitions
 
 In schollz's original, one part simply stops and the next starts. RAWR can soften the change. In the song settings, **Transitions between parts** has **How long** (1, 2, 4 or 8 beats at the end of a part), **How often** (the chance a change gets one) and **Only when the part changes** (skips A to A). Each section has a **Transitions** list of what it may do:

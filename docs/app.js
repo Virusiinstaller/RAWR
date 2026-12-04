@@ -482,6 +482,7 @@ function buildConfig() {
     loopBars: DEFAULT_LOOP_BARS,
     autoBars: autoBars(),
     autoLevel: autoLevel(),
+    introOutro: $("introOutro").checked,
     transitions: {
       enabled: $("trOn").checked,
       beats: Number($("trBeats").value),

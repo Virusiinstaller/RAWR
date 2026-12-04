@@ -3,6 +3,7 @@ import * as dsp from "./dsp.js";
 import { applyTransitions } from "./transitions.js";
 import { loudness, peak, levelGains } from "./level.js";
 import { applyEq } from "./eq.js";
+import { planIntroOutro, applyIntro, applyOutro } from "./introoutro.js";
 
 export const defaults = {
   tempo: 165,        // beats per minute
@@ -133,6 +134,9 @@ export async function generateSong(cfg, samples, onProgress) {
     : null;
   const total = partBars ? partBars.reduce((a, b) => a + b, 0) : o.bars;
 
+  // intro and outro: when each track comes in during the first part and leaves during the last
+  const io = cfg.introOutro !== false ? planIntroOutro(cfg.tracks, o.seed) : null;
+
   const trackBufs = [];
   for (const [ti, track] of cfg.tracks.entries()) {
     if (onProgress) {
@@ -192,6 +196,8 @@ export async function generateSong(cfg, samples, onProgress) {
       });
     }
     if (pieces.length > 1) pieces = pieces.map((p) => dsp.declick(p, Math.round(0.008 * sr)));
+    const introLen = pieces.length ? pieces[0].channels[0].length : 0;
+    const outroLen = pieces.length ? pieces[pieces.length - 1].channels[0].length : 0;
     let buf = dsp.concat(pieces, sr, 2);
     // track effects, in the order of song.go (then reverb)
     const to = { ...o, ...(track.settings || {}) };
@@ -207,6 +213,10 @@ export async function generateSong(cfg, samples, onProgress) {
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
     if (to.eq && to.eq !== "off") buf = applyEq(buf, track.name, to.eq);
     if (to.limiter > 0) buf = dsp.limiter(buf, to.limiter);
+    if (io && pieces.length > 1) {
+      buf = applyIntro(buf, introLen, io.enter[ti], o.tempo);
+      buf = applyOutro(buf, outroLen, io.exit[ti], o.tempo);
+    }
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }
 
