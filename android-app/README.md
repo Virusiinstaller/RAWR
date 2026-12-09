@@ -61,4 +61,4 @@ Every run raises the app's version code automatically, which Google Play needs f
 
 ## Building on your own computer instead
 
-Needs Node 22+, JDK 21 and the Android SDK (platform 36): `bash android-app/build.sh`. The files appear in `android-app/dist/`.
+Needs Node 24+, JDK 21 and the Android SDK (platform 36): `bash android-app/build.sh`. The files appear in `android-app/dist/`.
