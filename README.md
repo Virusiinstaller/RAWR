@@ -58,6 +58,10 @@ In schollz's original, the song's bars are shared equally between the letters of
 - **Even split** resets the parts to equal lengths, and **Randomise lengths** picks a mix of short and long parts that adds up to about the same number of bars.
 - Every section whose structure has the same number of parts as the master uses these lengths, so the sections stay in time. A section with a different number of parts splits the total bars equally, as in the original.
 
+## Android app
+
+RAWR can be built as an Android app for Google Play: the web app is bundled inside it with Capacitor, so it works offline. The setup, the GitHub Action that builds it and the Google Play steps are in [`android-app/README.md`](android-app/README.md); store text and pictures are in [`store/`](store/). The privacy policy is at `docs/privacy.html`.
+
 ## one-tap styles
 
 New in RAWR. The Mastering panel has **Jungle**, **Breakcore**, **Drum & Bass** and **Two-Step** buttons. Each sets every section's EQ preset and the mastering controls together; nothing else (tempo, effects, samples) changes.

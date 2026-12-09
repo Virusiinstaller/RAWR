@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Builds RAWR as an Android app. Run from anywhere; needs Node 22+, JDK 21 and the Android SDK
+# (platform 36). The GitHub Action in .github/workflows/android.yml does all of this for you.
+#
+#   VERSION_NAME   shown to users, e.g. 1.0.0        (default 1.0.0)
+#   VERSION_CODE   whole number, must rise every upload to Google Play (default 1)
+#   KEYSTORE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD   sign the release bundle (optional)
+set -euo pipefail
+cd "$(dirname "$0")"
+VERSION_NAME="${VERSION_NAME:-1.0.0}"
+VERSION_CODE="${VERSION_CODE:-1}"
+
+# 1. the web app is bundled inside the Android app, so it works offline
+rm -rf www android
+mkdir www
+cp -r ../docs/. www/
+
+# 2. Capacitor and the Android project
+npm install
+npx cap add android
+npx capacitor-assets generate --android --iconBackgroundColor '#181818' --splashBackgroundColor '#181818'
+npx cap sync android
+
+# 3. version numbers, and the newest Android version Google Play asks for (API 36)
+APP=android/app/build.gradle
+sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/; s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" "$APP"
+VAR=android/variables.gradle
+if [ -f "$VAR" ]; then
+  for key in compileSdkVersion targetSdkVersion; do
+    cur=$(grep -E "^\s*${key}\s*=" "$VAR" | grep -oE '[0-9]+' | head -1 || true)
+    if [ -n "${cur:-}" ] && [ "$cur" -lt 36 ]; then
+      sed -i -E "s/(${key}\s*=\s*)[0-9]+/\136/" "$VAR"
+    fi
+  done
+fi
+echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
+
+# 4. build: a debug APK to try on a phone, and the release bundle for Google Play
+cd android
+chmod +x gradlew
+./gradlew --no-daemon assembleDebug
+./gradlew --no-daemon bundleRelease
+
+mkdir -p ../dist
+cp app/build/outputs/apk/debug/app-debug.apk ../dist/RAWR-debug.apk
+AAB=app/build/outputs/bundle/release/app-release.aab
+cp "$AAB" ../dist/RAWR-release-unsigned.aab
+
+# 5. sign the bundle with your upload key, if you gave one
+if [ -n "${KEYSTORE:-}" ] && [ -f "${KEYSTORE}" ]; then
+  cp "$AAB" ../dist/RAWR-release.aab
+  jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+    -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
+    ../dist/RAWR-release.aab "$KEY_ALIAS"
+  jarsigner -verify ../dist/RAWR-release.aab | head -2
+  rm ../dist/RAWR-release-unsigned.aab
+fi
+ls -la ../dist

@@ -654,7 +654,37 @@ $("play").addEventListener("click", () => {
   $("play").textContent = "Stop";
 });
 
+// In the Android app the web view cannot save blobs, so write the file to the app's cache in
+// pieces and open the phone's share sheet, where it can be saved to Files, Drive and so on.
+function nativePlugins() {
+  const cap = window.Capacitor;
+  if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
+  const P = cap.Plugins || {};
+  return P.Filesystem && P.Share ? P : null;
+}
+async function saveNative(P, blob, name) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const CHUNK = 3 * 256 * 1024; // a multiple of 3 bytes, so the base64 pieces join cleanly
+  let uri = null;
+  for (let off = 0; off < bytes.length; off += CHUNK) {
+    const part = bytes.subarray(off, off + CHUNK);
+    let bin = "";
+    for (let i = 0; i < part.length; i += 0x8000) bin += String.fromCharCode.apply(null, part.subarray(i, i + 0x8000));
+    const data = btoa(bin);
+    if (uri === null) uri = (await P.Filesystem.writeFile({ path: name, data, directory: "CACHE" })).uri;
+    else await P.Filesystem.appendFile({ path: name, data, directory: "CACHE" });
+  }
+  await P.Share.share({ title: name, files: [uri], dialogTitle: "Save or share" });
+}
 function saveBlob(blob, name) {
+  const P = nativePlugins();
+  if (P) {
+    saveNative(P, blob, name).catch((e) => {
+      if (e && /cancel/i.test(String(e.message || e))) return; // the person closed the share sheet
+      status(`Could not save ${name}: ${e && e.message ? e.message : e}`);
+    });
+    return;
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
