@@ -55,4 +55,9 @@ if [ -n "${KEYSTORE:-}" ] && [ -f "${KEYSTORE}" ]; then
   jarsigner -verify ../dist/RAWR-release.aab | head -2
   rm ../dist/RAWR-release-unsigned.aab
 fi
+# 6. show what was built, so the log proves the package ID and Android version
+AAPT=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)
+if [ -n "${AAPT:-}" ]; then
+  "$AAPT" dump badging ../dist/RAWR-debug.apk | grep -E "^package:|^sdkVersion|^targetSdkVersion|^application-label:" || true
+fi
 ls -la ../dist
