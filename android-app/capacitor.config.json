@@ -1,0 +1,14 @@
+{
+  "appId": "com.virusiinstaller.rawr",
+  "appName": "RAWR",
+  "webDir": "www",
+  "backgroundColor": "#181818",
+  "android": {
+    "backgroundColor": "#181818",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#181818", "showSpinner": false },
+    "SystemBars": { "insetsHandling": "css" }
+  }
+}

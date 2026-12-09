@@ -1,0 +1,17 @@
+{
+  "name": "rawr-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "RAWR (random audio workstation rewind) as an Android app: the web app in ../docs wrapped with Capacitor.",
+  "dependencies": {
+    "@capacitor/android": "latest",
+    "@capacitor/cli": "latest",
+    "@capacitor/core": "latest",
+    "@capacitor/filesystem": "latest",
+    "@capacitor/share": "latest",
+    "@capacitor/splash-screen": "latest"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "latest"
+  }
+}

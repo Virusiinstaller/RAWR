@@ -131,3 +131,10 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Android app build output
+android-app/node_modules/
+android-app/www/
+android-app/android/
+android-app/dist/
+android-app/package-lock.json
