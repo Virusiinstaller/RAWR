@@ -1,8 +1,16 @@
 name: Build Android app
 
-# Run it from the Actions tab: "Build Android app" > "Run workflow".
-# Output: RAWR-debug.apk (install it on a phone to try) and RAWR-release.aab (upload to Google Play).
+# Starts by itself when a pull request changes the app, and whenever the app changes on main.
+# You can also start it by hand: Actions tab > "Build Android app" > "Run workflow".
+# Output (Actions run page > Artifacts > RAWR-android):
+#   RAWR-debug.apk  install it on a phone to try the app
+#   RAWR-release.aab  upload this to Google Play (made only when the signing secrets are set)
 on:
+  pull_request:
+    paths: ["android-app/**", "docs/**", ".github/workflows/android.yml"]
+  push:
+    branches: [main]
+    paths: ["android-app/**", "docs/**", ".github/workflows/android.yml"]
   workflow_dispatch:
     inputs:
       version_name:
@@ -44,7 +52,7 @@ jobs:
 
       - name: Build
         env:
-          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
           VERSION_CODE: ${{ github.run_number }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

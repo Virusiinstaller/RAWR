@@ -36,7 +36,7 @@ You can skip this step to begin with: the build then makes only the test APK.
 
 ## 3. Build
 
-**Actions** tab > **Build Android app** > **Run workflow** (type a version such as `1.0.0`). After about 10 minutes, open the finished run and download **RAWR-android**. Inside:
+The build starts by itself when you open or update a pull request that changes the app, and whenever the app changes on `main`. You can also start it by hand: **Actions** tab > **Build Android app** > **Run workflow** (type a version such as `1.0.0`). After about 10 minutes, open the finished run and download **RAWR-android**. Inside:
 
 - `RAWR-debug.apk`: copy it to an Android phone and open it to try the app (you may need to allow installs from your browser or Files app). **Test this first.**
 - `RAWR-release.aab`: the file you upload to Google Play (only if you added the secrets).
