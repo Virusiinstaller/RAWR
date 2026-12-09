@@ -3,7 +3,7 @@
 This folder turns the web app in `../docs` into an Android app that can go on the Google Play Store. The web app is **bundled inside** the Android app (using [Capacitor](https://capacitorjs.com)), so it works offline and does not need a website to run. Everything is built for you by a GitHub Action, so you do not need Android Studio.
 
 - **App name on the phone:** RAWR
-- **Package ID:** `com.virusiinstaller.rawr` (in `capacitor.config.json`). Google Play locks this in for good the first time you upload, so change it now if you want a different one.
+- **Package ID:** `com.rawr.randomaudioworkstationrewind` (in `capacitor.config.json`). Google Play locks this in for good the first time you upload, so change it now if you want a different one.
 - **Icon, splash screen:** `assets/` (made from the RAWR "R" and rewind arrows).
 - **Saving songs:** on Android the web view cannot download files, so the app writes the song to its cache and opens the phone's share sheet (save to Files, Drive, send to a friend). This is in `docs/app.js` and only runs inside the app.
 
