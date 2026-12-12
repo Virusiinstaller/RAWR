@@ -17,8 +17,11 @@ export function planIntroOutro(tracks, seed) {
   const jit = (ti, k) => (dsp.makeRng(seed * 1000 + 500 + ti * 2 + k)() - 0.5) * 0.16;
   const enter = tracks.map((t, i) => Math.max(0, (IN[t.name] ?? 0.3) + jit(i, 0)));
   const exit = tracks.map((t, i) => Math.max(0.05, (OUT[t.name] ?? 0.6) + jit(i, 1)));
-  const lo = Math.min(...enter), hi = Math.max(...exit);
-  return { enter: enter.map((v) => v - lo), exit: exit.map((v) => Math.min(1, v / hi)) };
+  // only the sounds that play in the intro / outro count, so the first one in starts at the very
+  // beginning and the last one out ends at the very end
+  const ins = enter.filter((_, i) => tracks[i].inIntro !== false), outs = exit.filter((_, i) => tracks[i].inOutro !== false);
+  const lo = ins.length ? Math.min(...ins) : 0, hi = outs.length ? Math.max(...outs) : 1;
+  return { enter: enter.map((v) => Math.max(0, v - lo)), exit: exit.map((v) => Math.min(1, v / hi)) };
 }
 
 const lenOf = (b) => b.channels[0].length;
