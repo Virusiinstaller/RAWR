@@ -105,6 +105,18 @@ export async function generateSong(cfg, samples, onProgress) {
   if (!Array.isArray(cfg.tracks) || cfg.tracks.length === 0) throw new Error("Config has no tracks.");
   if (samples.size === 0) throw new Error("Load at least one sample first.");
   const sr = samples.values().next().value.sampleRate;
+  // Progress: one unit for each part of each track, one for each track's finishing effects,
+  // and one each for the start and the final mix, so the bar moves smoothly.
+  const totalUnits = 2 + cfg.tracks.reduce((n, t) => n + String(t.structure || "A").length + 1, 0);
+  let doneUnits = 0;
+  const tick = async (message, units = 1) => {
+    doneUnits += units;
+    if (onProgress) {
+      onProgress(message, Math.min(1, doneUnits / totalUnits));
+      await new Promise((r) => setTimeout(r, 0)); // let the page redraw
+    }
+  };
+  await tick("Preparing…");
   // Auto-level: match every sample to its section's median loudness.
   const levelOf = new Map();
   if (cfg.autoLevel !== false) {
@@ -139,10 +151,7 @@ export async function generateSong(cfg, samples, onProgress) {
 
   const trackBufs = [];
   for (const [ti, track] of cfg.tracks.entries()) {
-    if (onProgress) {
-      onProgress(`Building ${track.name} (${ti + 1} of ${cfg.tracks.length})…`);
-      await new Promise((r) => setTimeout(r, 0)); // let the page redraw
-    }
+    const buildMsg = (j) => `Building ${track.name} (${ti + 1} of ${cfg.tracks.length}), part ${j} of ${String(track.structure || "A").length}…`;
     const letters = String(track.structure || "A").split("");
     const parts = track.parts || [];
     const byName = new Map(parts.map((p) => [p.name, p]));
@@ -164,13 +173,14 @@ export async function generateSong(cfg, samples, onProgress) {
 
     let pieces = [];
     const pieceLetters = [], pieceBars = [], pieceSamples = [];
-    letters.forEach((letter, j) => {
+    for (const [j, letter] of letters.entries()) {
+      await tick(buildMsg(j + 1));
       // Each part has its own length when cfg.partBars fits this structure;
       // otherwise the bars are shared equally, as in schollz's song.go.
       const start = Math.round((total * j) / letters.length);
       const next = j < letters.length - 1 ? Math.round((total * (j + 1)) / letters.length) : total;
       const bars = partBars && partBars.length === letters.length ? partBars[j] : next - start;
-      if (bars <= 0) return;
+      if (bars <= 0) continue;
       const p = byName.get(letter) || fallback;
       const sampleName = p.sample || fileFor.get(letter) || track.sample;
       if (!sampleName) throw new Error(`Track "${track.name}" has no sample for part "${letter}".`);
@@ -186,7 +196,8 @@ export async function generateSong(cfg, samples, onProgress) {
       if (po.tapedeck) piece = dsp.tapedeck(piece);
       pieces.push(piece);
       pieceLetters.push(letter); pieceBars.push(bars); pieceSamples.push(sample);
-    });
+    }
+    await tick(`Finishing ${track.name} (${ti + 1} of ${cfg.tracks.length})…`);
     // transitions between parts: smooth every join, then add effects at some of them
     const tr = cfg.transitions;
     if (tr && tr.enabled && Array.isArray(track.transitions) && track.transitions.length && pieces.length > 1) {
@@ -220,7 +231,7 @@ export async function generateSong(cfg, samples, onProgress) {
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }
 
-  if (onProgress) onProgress("Mixing…");
+  await tick("Mixing…");
   const mixed = dsp.mix(trackBufs);
   // Scale the stems by the same amount as the mix, so the stems add up to it.
   const g = dsp.normalizeGain(mixed);

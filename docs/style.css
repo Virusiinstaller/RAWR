@@ -127,3 +127,9 @@ label.eq select { width: 100%; margin-top: 4px; padding: 10px; background: #1c1c
 img.eqimg { display: block; width: 100%; height: auto; margin: 10px 0; border-radius: 8px; }
 
 .master-panel #bInfo { white-space: pre-line; }
+
+/* song generation progress bar */
+.progress { position: relative; height: 22px; margin: 4px 0 8px; background: #222; border-radius: 11px; overflow: hidden; }
+.progress[hidden] { display: none; }
+.progress .bar { height: 100%; width: 0; background: #e8505b; border-radius: 11px; transition: width 0.15s ease-out; }
+.progress span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
