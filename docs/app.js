@@ -607,14 +607,34 @@ function stop() {
   hidePlayheads();
 }
 
+// ---- progress bar for generating a song ----
+let progressHide = 0;
+function setProgress(frac) {
+  clearTimeout(progressHide);
+  const pct = Math.round(Math.max(0, Math.min(1, frac)) * 100);
+  $("progress").hidden = false;
+  $("progressBar").style.width = `${pct}%`;
+  $("progressText").textContent = `${pct}%`;
+  $("progress").setAttribute("aria-valuenow", String(pct));
+}
+function endProgress(ok) {
+  if (ok) setProgress(1);
+  progressHide = setTimeout(() => { $("progress").hidden = true; }, ok ? 1500 : 0);
+}
+
 $("generate").addEventListener("click", () => {
+  if ($("generate").dataset.busy) return; // already building a song
+  $("generate").dataset.busy = "1";
+  $("generate").disabled = true;
   stop();
   status("Generating…");
+  setProgress(0);
   setTimeout(async () => {
+    let ok = false;
     try {
       const t0 = performance.now();
       const cfg = buildConfig();
-      song = await generateSong(cfg, samples, status);
+      song = await generateSong(cfg, samples, (msg, frac) => { status(msg); if (frac !== undefined) setProgress(frac); });
       songParts = {
         bars: partLengths.length ? partLengths.slice() : [cfg.bars],
         letters: partLengths.length ? clean($("master-structure").value).split("") : ["A"],
@@ -628,9 +648,14 @@ $("generate").addEventListener("click", () => {
       const secs = song.channels[0].length / song.sampleRate;
       status(`Done: ${secs.toFixed(1)}s song in ${((performance.now() - t0) / 1000).toFixed(1)}s.`);
       updateMasterInfo();
+      ok = true;
     } catch (err) {
       console.error(err);
       status(err && err.message ? err.message : "Something went wrong generating the song.");
+    } finally {
+      endProgress(ok);
+      delete $("generate").dataset.busy;
+      $("generate").disabled = false;
     }
   }, 30);
 });

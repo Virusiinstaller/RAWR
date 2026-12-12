@@ -62,6 +62,10 @@ In schollz's original, the song's bars are shared equally between the letters of
 
 RAWR can be built as an Android app for Google Play: the web app is bundled inside it with Capacitor, so it works offline. The setup, the GitHub Action that builds it and the Google Play steps are in [`android-app/README.md`](android-app/README.md); store text and pictures are in [`store/`](store/). The privacy policy is at `docs/privacy.html`.
 
+## progress bar
+
+New in RAWR. While a song is being built, a progress bar under the Generate and Play buttons fills from 0 to 100%, with the status line saying which section and part is being built (for example "Building chords (3 of 4), part 4 of 7…"). The Generate button is switched off while it runs, so a second tap cannot start a second build.
+
 ## one-tap styles
 
 New in RAWR. The Mastering panel has **Jungle**, **Breakcore**, **Drum & Bass** and **Two-Step** buttons. Each sets every section's EQ preset and the mastering controls together; nothing else (tempo, effects, samples) changes.
