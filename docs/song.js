@@ -225,8 +225,11 @@ export async function generateSong(cfg, samples, onProgress) {
     if (to.eq && to.eq !== "off") buf = applyEq(buf, track.name, to.eq);
     if (to.limiter > 0) buf = dsp.limiter(buf, to.limiter);
     if (io && pieces.length > 1) {
-      buf = applyIntro(buf, introLen, io.enter[ti], o.tempo);
-      buf = applyOutro(buf, outroLen, io.exit[ti], o.tempo);
+      // a sound that is not in the intro / outro is silent for the whole first / last part
+      if (track.inIntro === false) buf.channels.forEach((c) => c.fill(0, 0, introLen));
+      else buf = applyIntro(buf, introLen, io.enter[ti], o.tempo);
+      if (track.inOutro === false) buf.channels.forEach((c) => c.fill(0, Math.max(0, c.length - outroLen)));
+      else buf = applyOutro(buf, outroLen, io.exit[ti], o.tempo);
     }
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }

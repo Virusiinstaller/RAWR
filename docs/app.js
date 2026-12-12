@@ -349,6 +349,18 @@ function buildTransitions(s) {
     });
     box.appendChild(label);
   }
+  // whether this sound plays in the song's first part (intro) and last part (outro)
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = "In the intro and outro (when switched on in Song settings):";
+  box.appendChild(note);
+  for (const [key, text] of [["inIntro", "Plays in the intro (first part)"], ["inOutro", "Plays in the outro (last part)"]]) {
+    const label = document.createElement("label");
+    label.className = "check";
+    label.innerHTML = `<input type="checkbox" ${s[key] !== false ? "checked" : ""}> ${text}`;
+    label.querySelector("input").addEventListener("change", (e) => { s[key] = e.target.checked; });
+    box.appendChild(label);
+  }
 }
 
 // Link or unlink a section from the master structure.
@@ -475,6 +487,8 @@ function buildConfig() {
     pool: files[s.id].map((n) => `${s.id}/${n}`),
     settings: sectionSettings(s),
     transitions: s.transitions.filter((key) => fits(KINDS.find((k) => k.key === key) || {}, s)),
+    inIntro: s.inIntro !== false,
+    inOutro: s.inOutro !== false,
   }));
   return {
     tempo: Number($("tempo").value),
