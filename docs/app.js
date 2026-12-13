@@ -1,5 +1,5 @@
 import { loudness, peak, levelGains } from "./level.js";
-import { generateSong } from "./song.js";
+import { generateSong, planSamples } from "./song.js";
 import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
@@ -428,6 +428,8 @@ function refresh(s) {
     x.addEventListener("click", () => {
       files[s.id] = files[s.id].filter((n) => n !== name);
       samples.delete(`${s.id}/${name}`);
+      delete assign[s.id]; if (lastPlan) delete lastPlan[s.id];
+      renderSampleTable();
       refresh(s);
     });
     chip.appendChild(x);
@@ -489,6 +491,7 @@ function buildConfig() {
     transitions: s.transitions.filter((key) => fits(KINDS.find((k) => k.key === key) || {}, s)),
     inIntro: s.inIntro !== false,
     inOutro: s.inOutro !== false,
+    assign: assign[s.id] && assign[s.id].length === (structureOf(s) || "A").length ? assign[s.id].slice() : undefined,
   }));
   return {
     tempo: Number($("tempo").value),
@@ -508,6 +511,79 @@ function buildConfig() {
     tracks,
   };
 }
+
+// ---- sample table: which sample each source plays in each part, shown once a song has been generated ----
+let lastPlan = null;   // { source: [sample or null per part] } from the last Generate
+const assign = {};     // edits made in the table: { source: [sample or null per part] }
+const shortName = (n) => (n ? String(n).split("/").slice(1).join("/") || n : "");
+function tableRows() {
+  return SECTIONS.filter((s) => lastPlan && lastPlan[s.id] && files[s.id].length);
+}
+function setCell(s, j, value, swapWith) {
+  const cur = (assign[s.id] || lastPlan[s.id]).slice();
+  if (swapWith !== undefined) { [cur[j], cur[swapWith]] = [cur[swapWith], cur[j]]; } else cur[j] = value;
+  assign[s.id] = cur;
+  lastPlan[s.id] = cur.slice();
+  renderSampleTable();
+  status("Sample table changed. Press Generate to use it.");
+}
+function renderSampleTable() {
+  const box = $("sampleTable");
+  const rows = tableRows();
+  box.hidden = !rows.length;
+  if (!rows.length) return;
+  const cols = Math.max(...rows.map((s) => lastPlan[s.id].length));
+  const letters = songParts ? songParts.letters : [];
+  const bars = songParts ? songParts.bars : [];
+  const tbl = document.createElement("table");
+  const head = tbl.insertRow();
+  const corner = document.createElement("th"); corner.textContent = "Source"; head.appendChild(corner);
+  for (let j = 0; j < cols; j++) {
+    const th = document.createElement("th");
+    const l = letters[j] || String(j + 1);
+    th.textContent = `${j + 1}${letters[j] ? " " + l : ""}${bars[j] ? " · " + bars[j] + " bars" : ""}`;
+    th.style.borderBottom = `3px solid hsl(${(l.charCodeAt(0) - 65) * 47 % 360} 45% 45%)`;
+    head.appendChild(th);
+  }
+  for (const s of rows) {
+    const plan = lastPlan[s.id];
+    const tr = tbl.insertRow();
+    const th = document.createElement("th"); th.textContent = s.label; tr.appendChild(th);
+    for (let j = 0; j < cols; j++) {
+      const td = tr.insertCell();
+      if (j >= plan.length) { td.className = "none"; td.textContent = "–"; continue; }
+      const name = plan[j];
+      if (name) {
+        const n = document.createElement("div"); n.className = "nm"; n.textContent = shortName(name); n.title = shortName(name);
+        const acts = document.createElement("div"); acts.className = "acts";
+        const mk = (label, text, fn, off) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label); b.disabled = !!off;
+          b.addEventListener("click", fn); acts.appendChild(b);
+        };
+        mk(`Move ${shortName(name)} to the previous part`, "‹", () => setCell(s, j, null, j - 1), j === 0);
+        mk(`Move ${shortName(name)} to the next part`, "›", () => setCell(s, j, null, j + 1), j === plan.length - 1);
+        mk(`Remove ${shortName(name)} from this part`, "×", () => setCell(s, j, null));
+        td.append(n, acts);
+      } else {
+        td.className = "empty";
+        const sel = document.createElement("select");
+        sel.setAttribute("aria-label", `Add a ${s.label} sample to part ${j + 1}`);
+        const first = document.createElement("option"); first.value = ""; first.textContent = "+ add"; sel.appendChild(first);
+        for (const f of files[s.id]) { const o = document.createElement("option"); o.value = `${s.id}/${f}`; o.textContent = f; sel.appendChild(o); }
+        sel.addEventListener("change", () => { if (sel.value) setCell(s, j, sel.value); });
+        td.appendChild(sel);
+      }
+    }
+  }
+  $("sampleTableScroll").replaceChildren(tbl);
+}
+$("sampleReset").addEventListener("click", () => {
+  for (const k of Object.keys(assign)) delete assign[k];
+  lastPlan = planSamples(buildConfig());
+  renderSampleTable();
+  status("Sample table reset to the random picks. Press Generate to use it.");
+});
 
 // ---- mastering: applied to the finished mix on Play / Download, so it can change without regenerating ----
 const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, width: 1, mono: true, target: "-11", on: true };
@@ -648,6 +724,8 @@ $("generate").addEventListener("click", () => {
     try {
       const t0 = performance.now();
       const cfg = buildConfig();
+      lastPlan = planSamples(cfg);
+      for (const t of cfg.tracks) if (t.assign) lastPlan[t.name] = t.assign.slice();
       song = await generateSong(cfg, samples, (msg, frac) => { status(msg); if (frac !== undefined) setProgress(frac); });
       songParts = {
         bars: partLengths.length ? partLengths.slice() : [cfg.bars],
@@ -656,6 +734,7 @@ $("generate").addEventListener("click", () => {
         gains: Object.fromEntries(cfg.tracks.map((t) => [t.name, t.gain || 0])),
       };
       drawNowStrip();
+      renderSampleTable();
       $("play").disabled = false;
       $("download").disabled = false;
       showStems();

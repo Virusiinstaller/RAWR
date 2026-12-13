@@ -6,6 +6,10 @@
 
 > RAWR is a fork of [schollz/raw](https://github.com/schollz/raw) and is built on his idea, his song structure and his sample-chopping approach. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
 
+## Samples per part table
+
+After you generate a song, the Master structure section shows a table of the sample each sound plays in each part. Move a sample to the next or previous part (it swaps with its neighbour), remove it to leave that part silent, or fill an empty part from the samples you loaded for that sound. Generate uses the table. Reset goes back to the random picks.
+
 ## how it works
 
 1. Add loops to the seven sections: **Drums**, **Bass**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Bass, Vocals and FX are new in RAWR.
