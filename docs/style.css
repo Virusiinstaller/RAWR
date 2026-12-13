@@ -133,3 +133,17 @@ img.eqimg { display: block; width: 100%; height: auto; margin: 10px 0; border-ra
 .progress[hidden] { display: none; }
 .progress .bar { height: 100%; width: 0; background: #e8505b; border-radius: 11px; transition: width 0.15s ease-out; }
 .progress span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+
+/* sample table */
+.tablescroll { overflow-x: auto; border: 1px solid #2a2a2a; border-radius: 8px; margin: 8px 0; }
+#sampleTable table { border-collapse: collapse; table-layout: fixed; width: 700px; font-size: 0.75rem; }
+#sampleTable th, #sampleTable td { border-bottom: 1px solid #2a2a2a; border-right: 1px solid #2a2a2a; padding: 5px; vertical-align: top; text-align: left; font-weight: normal; }
+#sampleTable tr > th:first-child { position: sticky; left: 0; width: 64px; background: #161616; z-index: 1; font-weight: 600; }
+#sampleTable thead th, #sampleTable tr:first-child th { color: #aaa; }
+#sampleTable .nm { background: #202020; border-radius: 6px; padding: 5px; min-height: 2.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sampleTable .acts { display: flex; gap: 3px; margin-top: 4px; }
+#sampleTable .acts button { flex: 1; padding: 4px 0; font-size: 0.9rem; background: #222; color: #ccc; border: 1px solid #333; border-radius: 6px; min-width: 0; }
+#sampleTable .acts button:disabled { opacity: 0.3; }
+#sampleTable td.none { color: #555; text-align: center; }
+#sampleTable td.empty select { width: 100%; padding: 8px 2px; background: #161616; color: #999; border: 1px dashed #444; border-radius: 6px; font-size: 0.75rem; }
+#sampleTable > button { margin-top: 4px; }

@@ -161,15 +161,9 @@ export async function generateSong(cfg, samples, onProgress) {
     // A pool of samples: each distinct letter gets its own file, picked at
     // random without replacement (reused only if the pool is too small).
     // The same letter always gets the same file, like the original.
-    const pool = Array.isArray(track.pool) ? [...track.pool] : [];
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    const fileFor = new Map();
-    for (const letter of letters) {
-      if (!fileFor.has(letter) && pool.length) fileFor.set(letter, pool[fileFor.size % pool.length]);
-    }
+    // The sample table can override this with one choice per part (null = silent).
+    const auto = pickSamples(track, rng);
+    const planned = Array.isArray(track.assign) && track.assign.length === letters.length ? track.assign : null;
 
     let pieces = [];
     const pieceLetters = [], pieceBars = [], pieceSamples = [];
@@ -182,7 +176,8 @@ export async function generateSong(cfg, samples, onProgress) {
       const bars = partBars && partBars.length === letters.length ? partBars[j] : next - start;
       if (bars <= 0) continue;
       const p = byName.get(letter) || fallback;
-      const sampleName = p.sample || fileFor.get(letter) || track.sample;
+      const muted = !!planned && planned[j] === null;
+      const sampleName = p.sample || (planned ? planned[j] : null) || auto[j] || track.sample;
       if (!sampleName) throw new Error(`Track "${track.name}" has no sample for part "${letter}".`);
       const po = { ...o, ...(track.settings || {}), ...stripNames(p), bars };
       const sample = lookup(sampleName);
@@ -194,6 +189,7 @@ export async function generateSong(cfg, samples, onProgress) {
       if (po.sidechain > 0) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
       if (po.filterIn > 0 || po.filterOut > 0) piece = dsp.filterInOut(piece, po.tempo, po.filterIn, po.filterOut);
       if (po.tapedeck) piece = dsp.tapedeck(piece);
+      if (muted) piece.channels.forEach((c) => c.fill(0));
       pieces.push(piece);
       pieceLetters.push(letter); pieceBars.push(bars); pieceSamples.push(sample);
     }
@@ -241,6 +237,30 @@ export async function generateSong(cfg, samples, onProgress) {
   const song = dsp.gain(mixed, g);
   song.stems = trackBufs.map((b, i) => ({ name: cfg.tracks[i].name, buffer: dsp.gain(b, g) }));
   return song;
+}
+
+// The sample picked for each part of a track, in order, using the track's own random stream.
+function pickSamples(track, rng) {
+  const letters = String(track.structure || "A").split("");
+  const pool = Array.isArray(track.pool) ? [...track.pool] : [];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const fileFor = new Map();
+  for (const letter of letters) {
+    if (!fileFor.has(letter) && pool.length) fileFor.set(letter, pool[fileFor.size % pool.length]);
+  }
+  return letters.map((l) => fileFor.get(l) || track.sample || null);
+}
+
+// What Generate would pick for every track with this config: { trackName: [sample per part] }.
+export function planSamples(cfg) {
+  const out = {};
+  cfg.tracks.forEach((t, ti) => {
+    out[t.name] = pickSamples(t, dsp.makeRng((cfg.seed ?? defaults.seed) * 1000 + ti + 1));
+  });
+  return out;
 }
 
 function stripNames(p) {
