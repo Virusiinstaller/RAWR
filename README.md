@@ -64,7 +64,7 @@ In schollz's original, the song's bars are shared equally between the letters of
 
 ## Android app
 
-RAWR can be built as an Android app for Google Play: the web app is bundled inside it with Capacitor, so it works offline. The setup, the GitHub Action that builds it and the Google Play steps are in [`android-app/README.md`](android-app/README.md); store text and pictures are in [`store/`](store/). The privacy policy is at `docs/privacy.html`.
+RAWR is available on the Google Play Store.
 
 ## progress bar
 
