@@ -4,7 +4,7 @@
 
 **Try it:** https://virusiinstaller.github.io/RAWR/
 
-> RAWR is a fork of [schollz/raw](https://github.com/schollz/raw) and is built on his idea, his song structure and his sample-chopping approach. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
+> RAWR is inspired by and based on [raw](https://github.com/schollz/raw) by Zack Scholl (schollz): his idea, his song structure and his sample-chopping approach. It is its own standalone project, not a GitHub fork. The web and Android apps are written from scratch in JavaScript, and none of raw's code is used in them or kept in this repository. The original command-line program is at [github.com/schollz/raw](https://github.com/schollz/raw), and his MIT license (copyright Zack) is kept in `LICENSE`. See [credits](#credits-and-acknowledgements).
 
 ## Samples per part table
 
@@ -12,7 +12,7 @@ After you generate a song, the Master structure section shows a table of the sam
 
 ## how it works
 
-1. Add loops to the seven sections: **Drums**, **Bass**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's `config-example.toml`; Bass, Vocals and FX are new in RAWR.
+1. Add loops to the seven sections: **Drums**, **Bass**, **Chords**, **Melody**, **Strings**, **Vocals** and **FX**. The first four match the four sample pools (folders 0 to 3) in schollz's example config in raw; Bass, Vocals and FX are new in RAWR.
 2. Each section has a *structure* string, such as `ABCDEFG` (chords use `AACDEFG`), which can be linked to a master structure (see [song structures](#song-structures)). The song's bars are shared equally between the letters, and each different letter picks its own random sample from the section's pool. The same letter always reuses the same sample. A section with the structure `ABCDEFG` wants 7 samples; `AACDEFG` wants 6. Fewer is fine, samples just repeat.
 3. Give the song a name, or press **Random name** for a science fiction and fantasy one (like "Last Wyrm of Vaelarion"). Downloads are named after it, such as `the-silver-wyrm-full.wav`. Then set the tempo, song length and a seed in the song settings at the top. Each section's sample length (in bars) is worked out from its files, or typed in the section's card. The page shows the estimated song length (bars × 4 beats ÷ BPM). The same seed gives the same song.
 4. Press **Generate**, then **Play** or **Download full song**. A **Stems** card appears with one download for each sound source (drums, chords and so on, with their effects and gain), plus a zip of all of them with the full song. The stems add up to the full song, so you can drop them into a DAW.
@@ -23,7 +23,7 @@ While building, each beat of each loop can randomly be stuttered, reversed or pi
 
 Every section has a structure string, and the **master structure** at the top can drive all of them:
 
-- **Link to master:** each section has a button that links it to the master structure (its own field then follows the master). Unlink it to type a different structure for just that section. Chords start unlinked with schollz's own `AACDEFG` from `config-example.toml`; the other sections start linked.
+- **Link to master:** each section has a button that links it to the master structure (its own field then follows the master). Unlink it to type a different structure for just that section. Chords start unlinked with schollz's own `AACDEFG` from his example config; the other sections start linked.
 - **Randomise:** the master has a Randomise button, and so does each unlinked section. About 85% of the time it picks one of the known seven-part forms below (more common forms come up more often), and about 15% of the time it makes up a new one. The page shows the name of the form when it recognises it.
 
 | structure | form |
@@ -170,7 +170,7 @@ New in RAWR, and not part of raw. The **Mastering** panel sits below the Generat
 
 Not ported: the exact SuperCollider sounds. The kick is a simple pitch-dropping sine instead of the Plaits kick, and bitcrush uses a fixed sample rate instead of following the pitch.
 
-The web page lives in the `docs/` folder (`index.html`, `app.js`, `song.js`, `dsp.js`, `style.css`) and is served by GitHub Pages. The original Go code is left untouched.
+The web page lives in the `docs/` folder (`index.html`, `app.js`, `song.js`, `dsp.js`, `style.css`) and is served by GitHub Pages.
 
 ## credits and acknowledgements
 
@@ -182,56 +182,4 @@ The web page lives in the `docs/` folder (`index.html`, `app.js`, `song.js`, `ds
 
 ## the original project: raw (by schollz)
 
-The text below is the original README from [schollz/raw](https://github.com/schollz/raw), kept as written.
-
-random audio workstation. basically a command-line program to generate entire songs from short sample loops. this software was used to create [paracosms](https://infinitedigits.bandcamp.com/album/paracosms), a new album by infinite digits.
-
-for me, making an album of music means devising a single process of making music and using that process to generate tracks. my past processes were focused on melody and harmony. for [*generations*](https://infinitedigits.bandcamp.com/album/generations) I found a process around generative chord changes. for [*18,000*](https://infinitedigits.bandcamp.com/album/18000) I used a coding framework to write small snippets for generative audio. for [*at the place*](https://infinitedigits.bandcamp.com/album/at-the-place) I tried to devise a paper-and-pen method of developing melodies. 
-
-in this current process I'm focusing on effects and structure. I plan on only using samples and trying to elevate the samples by restructuring and juxtaposed effects chains - and have its creation based entirely in a terminal. this current project is based off my other projcets [dnb.lua](https://github.com/schollz/dnb.lua), [makebreakbeat](https://github.com/schollz/makebreakbeat/), and [sampswap](https://github.com/schollz/sampswap/). this one should be better capable of cross-platformability.
-
-read more about the process on [my blog](https://schollz.com/blog/paracosms/).
-
-### requirements
-
-- sox
-- supercollider
-
-`sox` [can be downloaded here](https://sourceforge.net/projects/sox/) (or Linux: `apt get sox`).
-
-SuperCollider is spread across several places (because you'll need to install all the plugins):
-
-- [SuperCollider](https://supercollider.github.io/downloads)
-- [SuperCollider sc3-plugins](http://supercollider.github.io/sc3-plugins/)
-- [SuperCollider mi-ugens](https://github.com/v7b1/mi-UGens/releases)
-- [SuperCollider ported plugins](https://github.com/madskjeldgaard/portedplugins/releases)
-
-you can click those links to download the files for your system. its also possible to install them by source (i.e. for Raspberry Pi where binaries aren't available):
-
-```
-git clone https://github.com/schollz/raw && cd raw
-sudo apt install cmake
-make supercollider
-make sc3plugins
-make miugens
-make portedplugins
-```
-
-### usage
-
-```
-> git clone https://github.com/schollz/raw
-> cd raw
-> go build -v
-> ./raw stemstitch --config example/config.toml
-```
-
-### confg file
-
-see `config-example.toml` and its directory for how to structure samples for a song and add configuration. basically, the config file lets you setup the song structure for each track, and setup effects based on probabilities (0-1).
-
-
-### license
-
-
-MIT
+raw is a command-line program (Go, sox and SuperCollider) that generates entire songs from short sample loops. It was used to make the album [paracosms](https://infinitedigits.bandcamp.com/album/paracosms) by infinite digits. Its code and README are at https://github.com/schollz/raw, and you can read more about the process on [his blog](https://schollz.com/blog/paracosms/).
