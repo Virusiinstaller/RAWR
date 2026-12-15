@@ -4,7 +4,7 @@
 
 **Try it:** https://virusiinstaller.github.io/RAWR/
 
-> RAWR is a fork of [schollz/raw](https://github.com/schollz/raw) and is built on his idea, his song structure and his sample-chopping approach. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
+> RAWR started from [schollz/raw](https://github.com/schollz/raw) and is based on his idea, his song structure and his sample-chopping approach. It is now its own standalone project, no longer a GitHub fork. The original command-line program and its full README are kept below, and the original MIT license (copyright Zack) still applies. See [credits](#credits-and-acknowledgements).
 
 ## Samples per part table
 
