@@ -5,10 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAWR</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main>
-  <h1>RAWR</h1>
+  <header class="top">
+    <div class="brand">
+      <h1><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6 4 12l7 6z"/><path d="M20 6l-7 6 7 6z"/></svg>RAWR</h1>
+      <p class="tag">Random Audio Workstation Rewind</p>
+    </div>
+    <div class="eqbars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </header>
+  <div class="stats" aria-label="Song summary">
+    <div class="songtitle" id="stTitle">Untitled</div>
+    <div class="tiles"><div><b id="stBpm">165</b><span>BPM</span></div><div><b id="stBars">56</b><span>Bars</span></div><div><b id="stLen">1:21</b><span>Length</span></div><div><b id="stSeed">1</b><span>Seed</span></div></div>
+  </div>
   <details class="card sec about">
     <summary><h2>About</h2></summary>
     <p><strong>Random audio workstation rewind.</strong> Seven sounds in, one song out.</p>
@@ -26,6 +37,7 @@
       <label>Tempo (BPM)<input type="number" id="tempo" value="165" min="40" max="300"></label>
       <label>Song bars (total)<input type="number" id="bars" value="56" min="1" max="448"></label>
       <label>Seed<input type="number" id="seed" value="1"></label>
+      <p class="hint" style="align-self:end;margin:0 0 10px">Same samples + same seed = same song. The dice by Generate picks a new random seed.</p>
     </div>
     <label class="check auto"><input type="checkbox" id="autoBars" checked> Detect bars in each sample automatically</label>
     <label class="check auto"><input type="checkbox" id="autoLevel" checked> Auto-level samples within each section</label>
@@ -75,6 +87,23 @@
     </div>
   </details>
 
+  <section class="player" id="player" hidden aria-label="Player">
+    <div class="pTop"><span>Now playing</span></div>
+    <div class="pTitle" id="pTitle"></div>
+    <div class="pMeta" id="pMeta"></div>
+    <div class="pWave">
+      <canvas id="wave" role="img" aria-label="Waveform of the song. Tap to jump to a point."></canvas>
+      <div class="pParts" id="pParts"></div>
+      <div class="pTimes"><span id="pNow">0:00</span><span id="pPart">Part 1</span><span id="pTotal">0:00</span></div>
+    </div>
+    <div class="pCtl">
+      <button class="ghost round" id="pPrev" aria-label="Previous part"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="round big" id="pPlay" aria-label="Play"><svg id="pIcon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+      <button class="ghost round" id="pNext" aria-label="Next part"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5l11 7L4 19z"/></svg></button>
+    </div>
+    <div class="tiles pChips"><div><b id="pLufs">-</b><span>LUFS</span></div><div><b id="pPeak">-</b><span>Peak dB</span></div><div><b id="pCount">-</b><span>Parts</span></div></div>
+  </section>
+
   <div class="row collapse-row">
     <button class="ghost" id="collapseAll">Collapse all sections</button>
     <button class="ghost" id="expandAll">Expand all sections</button>
@@ -83,9 +112,9 @@
 
   <section class="buttons">
     <button id="generate" disabled>Generate</button>
+    <button id="randomSeed" class="ghost dice" aria-label="New random seed" title="New random seed: the seed decides the random choices, so a new seed gives a different song from the same samples"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></svg><span>New seed</span></button>
     <button id="play" disabled>Play</button>
-    <button id="download" disabled>Download full song</button>
-    <button id="randomSeed" class="ghost">Random seed</button>
+    <button id="download" disabled>Download</button>
   </section>
 
   <div class="progress" id="progress" role="progressbar" aria-label="Song generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
@@ -169,5 +198,6 @@
 </main>
 <p class="note" style="text-align:center;margin:24px 0"><a href="privacy.html">Privacy</a></p>
 <script type="module" src="app.js"></script>
+<script src="theme.js"></script>
 </body>
 </html>
