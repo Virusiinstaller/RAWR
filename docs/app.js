@@ -19,7 +19,7 @@ const SECTIONS = [
   // Bass is not in schollz's example config: an extra RAWR section.
   { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
     settings: { probStutter: 0.05, sidechain: 0.4, limiter: 0.3, tapedeck: true } },
-  { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: false,
+  { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: true, locked: true,
     settings: { probStutter: 0.1 } },
   { id: "melody", label: "Melody",  folder: 2, transitions: ["swell", "tapestop", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, tapestop: 1, oneWordDelay: true } },
@@ -63,7 +63,7 @@ const SWITCHES = [
 ];
 
 // Every section follows the master structure unless it is unlinked. Chords start
-// unlinked with schollz's own AACDEFG from config-example.toml.
+// linked too; chords are locked to it and cannot be unlinked.
 for (const s of SECTIONS) if (s.linked === undefined) s.linked = true;
 const MASTER_DEFAULT = "ABCDEFG";
 // A structure is up to 7 parts, lettered A to G.
@@ -97,6 +97,7 @@ function formName(pattern) {
 for (const s of SECTIONS) {
   const el = document.createElement("details");
   el.className = "card sec";
+  el.dataset.sound = s.id;
   el.open = false; // everything starts collapsed so the whole tool fits on screen
   el.innerHTML = `
     <summary><h2>${s.label}</h2><span class="count" id="count-${s.id}"></span></summary>
@@ -231,12 +232,13 @@ function renderPartLengths() {
 }
 
 // A strip showing the parts side by side, widths in proportion to their bars.
+const PART_COLORS = ["#E8505C", "#D9A441", "#6FAE4F", "#3FA8A0", "#6B9BEA", "#A982E6", "#E0709A"];
 function drawTimeline(el, lengths, letters) {
   el.innerHTML = "";
   lengths.forEach((bars, i) => {
     const seg = document.createElement("span");
     seg.style.flexGrow = bars;
-    seg.style.background = `hsl(${((letters[i] || "A").charCodeAt(0) - 65) * 47 % 360} 45% 38%)`;
+    seg.style.background = PART_COLORS[((letters[i] || "A").charCodeAt(0) - 65) % 7];
     seg.textContent = letters[i] || "";
     el.appendChild(seg);
   });
@@ -287,6 +289,7 @@ function tickPlayhead() {
   if (!source) return;
   const frac = Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration));
   placePlayheads(frac);
+  drawWave(frac);
   rafId = requestAnimationFrame(tickPlayhead);
 }
 
@@ -365,6 +368,7 @@ function buildTransitions(s) {
 
 // Link or unlink a section from the master structure.
 function setLinked(s, linked) {
+  if (s.locked) linked = true;
   s.linked = linked;
   if (linked) $(`structure-${s.id}`).value = clean($("master-structure").value);
   refresh(s);
@@ -398,6 +402,7 @@ function refresh(s) {
   linkBtn.textContent = s.linked ? "Linked to master" : "Unlinked (own structure)";
   linkBtn.setAttribute("aria-pressed", String(s.linked));
   linkBtn.classList.toggle("on", s.linked);
+  if (s.locked) { linkBtn.textContent = "Always linked to master"; linkBtn.disabled = true; }
   const structure = structureOf(s);
   $(`form-${s.id}`).textContent = formName(structure);
   const have = files[s.id].length;
@@ -542,7 +547,7 @@ function renderSampleTable() {
     const th = document.createElement("th");
     const l = letters[j] || String(j + 1);
     th.textContent = `${j + 1}${letters[j] ? " " + l : ""}${bars[j] ? " · " + bars[j] + " bars" : ""}`;
-    th.style.borderBottom = `3px solid hsl(${(l.charCodeAt(0) - 65) * 47 % 360} 45% 45%)`;
+    th.style.borderBottom = `3px solid ${PART_COLORS[(l.charCodeAt(0) - 65) % 7]}`;
     head.appendChild(th);
   }
   for (const s of rows) {
@@ -694,7 +699,9 @@ for (const st of STYLES) {
 function stop() {
   if (source) { try { source.stop(); } catch (_) {} source = null; }
   $("play").textContent = "Play";
+  setPlayIcon(false);
   hidePlayheads();
+  drawWave(0);
 }
 
 // ---- progress bar for generating a song ----
@@ -734,6 +741,8 @@ $("generate").addEventListener("click", () => {
         gains: Object.fromEntries(cfg.tracks.map((t) => [t.name, t.gain || 0])),
       };
       drawNowStrip();
+      curBuf = null;
+      showPlayer(cfg);
       renderSampleTable();
       $("play").disabled = false;
       $("download").disabled = false;
@@ -753,24 +762,145 @@ $("generate").addEventListener("click", () => {
   }, 30);
 });
 
-$("play").addEventListener("click", () => {
+let curBuf = null;
+function startAt(frac) {
   if (!song) return;
-  if (source) { stop(); return; }
   const c = getCtx();
-  const fin = finalSong();
-  const buf = c.createBuffer(fin.channels.length, fin.channels[0].length, fin.sampleRate);
-  fin.channels.forEach((d, i) => buf.copyToChannel(d, i));
-  source = c.createBufferSource();
-  source.buffer = buf;
-  source.connect(c.destination);
-  source.onended = () => { source = null; $("play").textContent = "Play"; hidePlayheads(); };
-  source.start();
-  playStart = c.currentTime;
+  if (!curBuf) {
+    const fin = finalSong();
+    curBuf = c.createBuffer(fin.channels.length, fin.channels[0].length, fin.sampleRate);
+    fin.channels.forEach((d, i) => curBuf.copyToChannel(d, i));
+  }
+  if (source) { const old = source; source = null; old.onended = null; try { old.stop(); } catch (_) {} }
+  const buf = curBuf;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.connect(c.destination);
+  src.onended = () => { if (source !== src) return; source = null; $("play").textContent = "Play"; setPlayIcon(false); hidePlayheads(); drawWave(0); };
+  source = src;
+  const off = Math.max(0, Math.min(0.999, frac)) * buf.duration;
+  src.start(0, off);
+  playStart = c.currentTime - off;
   playDuration = buf.duration;
   cancelAnimationFrame(rafId);
   tickPlayhead();
   $("play").textContent = "Stop";
+  setPlayIcon(true);
+}
+function togglePlay() {
+  if (!song) return;
+  if (source) { stop(); return; }
+  startAt(0);
+}
+$("play").addEventListener("click", togglePlay);
+$("pPlay").addEventListener("click", togglePlay);
+
+// ---- player card: waveform with a moving playhead, part strip, previous / next part ----
+const WAVE_H = 150;
+let peaks = [];
+function buildPeaks(n) {
+  const ch = song.channels, len = ch[0].length, step = Math.floor(len / n) || 1;
+  const out = [];
+  let top = 0;
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = i * step; j < Math.min(len, (i + 1) * step); j += 8) {
+      for (const c of ch) { const v = Math.abs(c[j]); if (v > m) m = v; }
+    }
+    out.push(m); if (m > top) top = m;
+  }
+  return out.map((m) => (top ? m / top : 0));
+}
+function partStarts() { // fractions of the song where each part begins
+  const total = songParts.bars.reduce((x, y) => x + y, 0);
+  let acc = 0;
+  return songParts.bars.map((b) => { const s = acc / total; acc += b; return s; });
+}
+function currentPart(frac) {
+  const st = partStarts();
+  let i = 0;
+  while (i < st.length - 1 && frac >= st[i + 1]) i++;
+  return i;
+}
+const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function drawWave(frac) {
+  const cv = $("wave");
+  if (!songParts || $("player").hidden) return;
+  const w = cv.clientWidth || 330, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(WAVE_H * dpr); peaks = []; }
+  const n = Math.floor(w / 5);
+  if (peaks.length !== n) peaks = buildPeaks(n);
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, WAVE_H);
+  const x0 = (w - n * 5 + 2) / 2;
+  for (let i = 0; i < n; i++) {
+    const h = Math.max(6, 14 + peaks[i] * (WAVE_H - 40));
+    g.fillStyle = (i + 0.5) / n <= frac ? "#E8505C" : "#4a4a4a";
+    g.beginPath(); g.roundRect(x0 + i * 5, (WAVE_H - h) / 2, 3, h, 1.5); g.fill();
+  }
+  if (frac > 0) {
+    const x = x0 + frac * (n * 5 - 2);
+    g.fillStyle = "#F2F2F2"; g.fillRect(x - 1, 2, 2, WAVE_H - 4);
+    g.beginPath(); g.arc(x, 6, 5, 0, 7); g.fill();
+  }
+  const dur = song.channels[0].length / song.sampleRate;
+  const pi = currentPart(frac);
+  $("pNow").textContent = fmtT(frac * dur);
+  $("pPart").textContent = `Part ${pi + 1} of ${songParts.bars.length}`;
+  [...$("pParts").children].forEach((d, i) => { d.style.opacity = !source && frac === 0 ? 0.7 : i <= pi ? 1 : 0.35; });
+}
+function setPlayIcon(playing) {
+  $("pIcon").innerHTML = playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+  $("pPlay").setAttribute("aria-label", playing ? "Stop" : "Play");
+}
+function showPlayer(cfg) {
+  const dur = song.channels[0].length / song.sampleRate;
+  $("player").hidden = false;
+  $("pTitle").textContent = $("songname").value.trim() || "Untitled";
+  $("pMeta").textContent = `${cfg.tempo} BPM · ${cfg.bars} bars · seed ${$("seed").value}`;
+  $("pTotal").textContent = fmtT(dur);
+  $("pCount").textContent = String(songParts.bars.length);
+  const box = $("pParts");
+  box.innerHTML = "";
+  songParts.bars.forEach((b, i) => {
+    const d = document.createElement("div");
+    d.style.flexGrow = b;
+    d.style.background = PART_COLORS[((songParts.letters[i] || "A").charCodeAt(0) - 65) % 7];
+    box.appendChild(d);
+  });
+  peaks = [];
+  curBuf = null;
+  setPlayIcon(false);
+  drawWave(0);
+  try {
+    finalSong();
+    const i = masterCache.result && masterCache.result.info;
+    $("pLufs").textContent = i ? fmtDb(i.after) : "-";
+    $("pPeak").textContent = i ? fmtDb(i.peakDb) : "-";
+  } catch (_) {}
+}
+function jump(delta) {
+  if (!song || !songParts) return;
+  const st = partStarts();
+  const fr = source ? Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration)) : 0;
+  const cur = currentPart(fr);
+  let target = cur + delta;
+  if (delta < 0 && source && fr - st[cur] > 0.01) target = cur; // restart this part first
+  target = Math.max(0, Math.min(st.length - 1, target));
+  startAt(st[target]);
+}
+$("pPrev").addEventListener("click", () => jump(-1));
+$("pNext").addEventListener("click", () => jump(1));
+$("wave").addEventListener("click", (e) => {
+  if (!song) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  startAt((e.clientX - r.left) / r.width);
 });
+window.addEventListener("resize", () => { peaks = []; if (song && songParts) drawWave(source ? Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration)) : 0); });
+// when mastering changes, the next play uses the new sound
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = null; });
+$("mReset").addEventListener("click", () => { curBuf = null; });
 
 // In the Android app the web view cannot save blobs, so write the file to the app's cache in
 // pieces and open the phone's share sheet, where it can be saved to Files, Drive and so on.
