@@ -19,7 +19,7 @@ const SECTIONS = [
   // Bass is not in schollz's example config: an extra RAWR section.
   { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
     settings: { probStutter: 0.05, sidechain: 0.4, limiter: 0.3, tapedeck: true } },
-  { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: true, locked: true,
+  { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: true,
     settings: { probStutter: 0.1 } },
   { id: "melody", label: "Melody",  folder: 2, transitions: ["swell", "tapestop", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.1, tapestop: 1, oneWordDelay: true } },
@@ -63,7 +63,7 @@ const SWITCHES = [
 ];
 
 // Every section follows the master structure unless it is unlinked. Chords start
-// linked too; chords are locked to it and cannot be unlinked.
+// linked too; chords start linked, and can be unlinked like the others.
 for (const s of SECTIONS) if (s.linked === undefined) s.linked = true;
 const MASTER_DEFAULT = "ABCDEFG";
 // A structure is up to 7 parts, lettered A to G.
@@ -368,7 +368,6 @@ function buildTransitions(s) {
 
 // Link or unlink a section from the master structure.
 function setLinked(s, linked) {
-  if (s.locked) linked = true;
   s.linked = linked;
   if (linked) $(`structure-${s.id}`).value = clean($("master-structure").value);
   refresh(s);
@@ -402,7 +401,6 @@ function refresh(s) {
   linkBtn.textContent = s.linked ? "Linked to master" : "Unlinked (own structure)";
   linkBtn.setAttribute("aria-pressed", String(s.linked));
   linkBtn.classList.toggle("on", s.linked);
-  if (s.locked) { linkBtn.textContent = "Always linked to master"; linkBtn.disabled = true; }
   const structure = structureOf(s);
   $(`form-${s.id}`).textContent = formName(structure);
   const have = files[s.id].length;
