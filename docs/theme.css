@@ -147,3 +147,4 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .ab button{flex:1;min-height:44px;font-size:.95rem}
 .ab button.on{background:var(--acc);color:#121212;border-color:var(--acc)}
 #abNote{margin:0 0 4px;font-size:.78rem}
+.ab{margin:14px 0 6px}
