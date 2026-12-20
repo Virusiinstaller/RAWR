@@ -1,14 +1,18 @@
-// RAWR web: guess how many bars a loop is, ported from estimateBPM in
-// schollz/raw (sampswap.go).
+// RAWR: guess how many bars a loop is.
 //
 // 1. If the file name has the tempo, like "bpm120", use it.
-// 2. Otherwise guess from the length: find the tempo from 100 to 199 BPM that
-//    makes the loop closest to a whole, even number of bars (multiples of 8
-//    count extra).
-// Silence at the ends is ignored, as the original trims it first. If nothing
-// fits well, it gives up and returns null so the default is used.
+// 2. Otherwise work from the length. Loops are made in a DAW at a whole-number tempo and a
+//    whole number of bars (1, 2, 4, 8 or 16), so for each of those bar counts the length
+//    implies a tempo. Keep the counts whose tempo is close to a whole number and inside the
+//    range RAWR is built for, then take the one nearest the middle of that range (170 BPM,
+//    the jungle / drum and bass centre). If none fits, give up and return null so the
+//    default is used.
+// Silence at the ends is ignored.
 
-const MAX_UNSURE = 0.15; // bars of leftover that we still trust
+const BAR_COUNTS = [1, 2, 4, 8, 16];
+const TEMPO_RANGE = [110, 200];
+const TEMPO_CENTRE = 170;
+const WHOLE_TEMPO_TOLERANCE = 0.35; // BPM away from a whole number that still counts
 
 function trimmedSeconds(buf) {
   const sr = buf.sampleRate;
@@ -29,14 +33,13 @@ function fromFileName(seconds, bpm) {
 
 function fromLength(seconds) {
   let best = null;
-  for (let b = 100; b < 200; b++) {
-    const measures = seconds / (240 / b);
-    const r = Math.round(measures);
-    if (r > 0 && r % 2 === 0) {
-      let dif = Math.abs(r - measures);
-      if (r % 8 === 0) dif /= 2;
-      if (!best || dif < best.error) best = { bpm: b, bars: r, error: dif };
-    }
+  for (const bars of BAR_COUNTS) {
+    const bpm = (bars * 240) / seconds;
+    if (bpm < TEMPO_RANGE[0] || bpm > TEMPO_RANGE[1]) continue;
+    const off = Math.abs(bpm - Math.round(bpm));
+    if (off > WHOLE_TEMPO_TOLERANCE) continue;
+    const dist = Math.abs(bpm - TEMPO_CENTRE);
+    if (!best || dist < best.dist) best = { bars, bpm: Math.round(bpm), dist, error: off };
   }
   return best;
 }
@@ -52,8 +55,8 @@ export function detectBars(buf, fileName = "") {
     const picks = tries.map((s) => fromFileName(s, bpm)).sort((x, y) => x.error - y.error);
     if (picks.length) return { bars: picks[0].bars, bpm, source: "file name" };
   }
-  const picks = tries.map(fromLength).filter(Boolean).sort((x, y) => x.error - y.error);
-  if (picks.length && picks[0].error <= MAX_UNSURE) {
+  const picks = tries.map(fromLength).filter(Boolean).sort((x, y) => x.dist - y.dist || x.error - y.error);
+  if (picks.length) {
     return { bars: picks[0].bars, bpm: picks[0].bpm, source: "length" };
   }
   return null;
