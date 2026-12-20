@@ -1005,8 +1005,8 @@ $("autoBars").addEventListener("change", () => {
 });
 updateLoopPlaceholders();
 
-$("collapseAll").addEventListener("click", () => document.querySelectorAll("#sections > details.sec").forEach((d) => { d.open = false; }));
-$("expandAll").addEventListener("click", () => document.querySelectorAll("#sections > details.sec").forEach((d) => { d.open = true; }));
+$("collapseAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = false; }));
+$("expandAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = true; }));
 
 $("trChance").addEventListener("input", () => { $("trChanceOut").textContent = Number($("trChance").value).toFixed(2); });
 
