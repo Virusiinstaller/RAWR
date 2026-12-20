@@ -1,6 +1,6 @@
 // Mastering for the finished song (new in RAWR; not part of schollz's raw).
 // Chain: low cut -> tone (bass / mid / treble) -> glue compressor -> stereo
-// width (with optional mono bass) -> loudness target -> ceiling limiter.
+// width (with optional mono bass) -> loudness target -> soft clip -> ceiling limiter.
 import { loudness } from "./level.js";
 
 // ---- biquads (RBJ cookbook) ----
@@ -64,6 +64,22 @@ function compress(chs, sr, amount) {
   return out;
 }
 
+// ---- soft clip: rounds off only the tallest peaks (fast drum hits) so the limiter has less to do.
+// amount 0..1; the knee starts at 1 - amount / 2 of full scale and everything above it is
+// curved smoothly towards full scale. Nothing below the knee is touched.
+function softClip(chs, amount) {
+  if (!(amount > 0)) return chs;
+  const k = 1 - 0.5 * amount, span = 1 - k;
+  return chs.map((c) => {
+    const y = new Float32Array(c.length);
+    for (let i = 0; i < c.length; i++) {
+      const v = c[i], a = Math.abs(v);
+      y[i] = a <= k ? v : Math.sign(v) * (k + span * Math.tanh((a - k) / span));
+    }
+    return y;
+  });
+}
+
 // ---- brickwall ceiling limiter, ~2 ms look-ahead, 80 ms release ----
 function brickwall(chs, sr, ceil) {
   const n = chs[0].length, N = Math.max(8, Math.round(0.002 * sr));
@@ -93,11 +109,11 @@ function brickwall(chs, sr, ceil) {
 }
 
 // opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), width (0-2),
-//         monoBass (bool), target (LUFS, null = just peak-normalise), ceiling (dB) }
+//         monoBass (bool), clip (0-1 soft clip), target (LUFS, null = just peak-normalise), ceiling (dB) }
 // Returns { buffer, info: { before, after (LUFS), peakDb } }.
 export function master(buf, opts = {}) {
   const sr = buf.sampleRate;
-  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, width: 1, monoBass: false, target: null, ceiling: -1, ...opts };
+  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
   let chs = stereo(buf).map((c) => c.slice());
   const before = loudness({ sampleRate: sr, channels: chs });
 
@@ -125,7 +141,7 @@ export function master(buf, opts = {}) {
   let out;
   if (o.target === null || o.target === undefined) {
     const p = peakOf(chs);
-    out = p > 0 ? scale(ceil / p) : chs;
+    out = p > 0 ? softClip(scale(ceil / p), o.clip) : chs;
   } else {
     // push up to the target loudness, limiting at the ceiling; correct a few times because limiting costs level
     const l0 = loudness({ sampleRate: sr, channels: chs });
@@ -133,7 +149,7 @@ export function master(buf, opts = {}) {
     else {
       let gDb = Math.min(o.target - l0, 24);
       for (let it = 0; it < 4; it++) {
-        out = brickwall(scale(Math.pow(10, gDb / 20)), sr, ceil);
+        out = brickwall(softClip(scale(Math.pow(10, gDb / 20)), o.clip), sr, ceil);
         const l = loudness({ sampleRate: sr, channels: out });
         if (!Number.isFinite(l) || Math.abs(l - o.target) < 0.3) break;
         gDb = Math.min(gDb + (o.target - l), 24);

@@ -595,13 +595,13 @@ $("sampleReset").addEventListener("click", () => {
 });
 
 // ---- mastering: applied to the finished mix on Play / Download, so it can change without regenerating ----
-const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, width: 1, mono: true, target: "-11", on: true };
+const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, width: 1, clip: 0, mono: true, target: "-11", on: true };
 let masterCache = { key: "", result: null };
 function masterOpts() {
   const t = $("mTarget").value;
   return {
     lowCut: Number($("mLow").value), bass: Number($("mBass").value), mid: Number($("mMid").value),
-    treble: Number($("mTreble").value), glue: Number($("mGlue").value), width: Number($("mWidth").value),
+    treble: Number($("mTreble").value), glue: Number($("mGlue").value), width: Number($("mWidth").value), clip: Number($("mClip").value),
     monoBass: $("mMono").checked, target: t === "" ? null : Number(t), ceiling: -1,
   };
 }
@@ -637,6 +637,7 @@ function updateMasterInfo() {
   }
   $("mGlueOut").textContent = Number($("mGlue").value).toFixed(2);
   $("mWidthOut").textContent = Number($("mWidth").value).toFixed(2);
+  $("mClipOut").textContent = Number($("mClip").value) ? Number($("mClip").value).toFixed(2) : "off";
   $("mCount").textContent = $("mOn").checked ? "on" : "off";
   $("bAmtOut").textContent = Number($("bAmt").value).toFixed(2);
   if (!song) {
@@ -659,7 +660,7 @@ function updateMasterInfo() {
   $("mInfo").textContent = `Loudness ${fmtDb(i.after)} LUFS (was ${fmtDb(i.before)}), highest peak ${fmtDb(i.peakDb)} dB.`;
 }
 let masterTimer = null;
-for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mMono", "mTarget"]) {
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mClip", "mMono", "mTarget"]) {
   const el = $(id);
   el.addEventListener("input", () => {
     $("mCount").textContent = $("mOn").checked ? "on" : "off";
@@ -669,7 +670,7 @@ for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGl
 }
 $("mReset").addEventListener("click", () => {
   $("mLow").value = M_DEFAULT.low; $("mBass").value = 0; $("mMid").value = 0; $("mTreble").value = 0;
-  $("mGlue").value = M_DEFAULT.glue; $("mWidth").value = 1; $("mMono").checked = true;
+  $("mGlue").value = M_DEFAULT.glue; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
   $("mTarget").value = M_DEFAULT.target; $("mOn").checked = true;
   $("bOn").checked = true; $("bAmt").value = 0.7;
   updateMasterInfo();
@@ -692,7 +693,8 @@ for (const st of STYLES) {
     }
     const m = st.m;
     $("mLow").value = m.low; $("mBass").value = m.bass; $("mMid").value = m.mid; $("mTreble").value = m.treble;
-    $("mGlue").value = m.glue; $("mWidth").value = m.width; $("mMono").checked = m.mono;
+    $("mGlue").value = m.glue; $("mWidth").value = m.width; $("mClip").value = m.clip || 0; $("mMono").checked = m.mono;
+    curBuf = curBufA = null;
     $("mTarget").value = m.target; $("mOn").checked = true;
     $("styleNote").textContent = `${st.label} applied: EQ preset on all sections and mastering set.`;
     updateMasterInfo();
@@ -745,7 +747,7 @@ $("generate").addEventListener("click", () => {
         gains: Object.fromEntries(cfg.tracks.map((t) => [t.name, t.gain || 0])),
       };
       drawNowStrip();
-      curBuf = null;
+      curBuf = curBufA = null;
       showPlayer(cfg);
       renderSampleTable();
       $("play").disabled = false;
@@ -766,17 +768,33 @@ $("generate").addEventListener("click", () => {
   }, 30);
 });
 
-let curBuf = null;
+let curBuf = null, curBufA = null, abOriginal = false;
+// The mix before mastering, turned up or down to the mastered mix's loudness (but never into clipping),
+// so switching between the two compares the sound and not the volume.
+function originalSong() {
+  const base = balancedSong().buffer;
+  if (!$("mOn").checked) return base;
+  finalSong();
+  const info = masterCache.result.info;
+  let g = Number.isFinite(info.after - info.before) ? Math.pow(10, (info.after - info.before) / 20) : 1;
+  let pk = 0;
+  for (const c of base.channels) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > pk) pk = v; }
+  if (pk * g > 0.98) g = 0.98 / pk;
+  return { sampleRate: base.sampleRate, channels: base.channels.map((c) => { const y = new Float32Array(c.length); for (let i = 0; i < y.length; i++) y[i] = c[i] * g; return y; }) };
+}
+function toBuffer(c, fin) {
+  const b = c.createBuffer(fin.channels.length, fin.channels[0].length, fin.sampleRate);
+  fin.channels.forEach((d, i) => b.copyToChannel(d, i));
+  return b;
+}
 function startAt(frac) {
   if (!song) return;
   const c = getCtx();
-  if (!curBuf) {
-    const fin = finalSong();
-    curBuf = c.createBuffer(fin.channels.length, fin.channels[0].length, fin.sampleRate);
-    fin.channels.forEach((d, i) => curBuf.copyToChannel(d, i));
-  }
+  const useOrig = abOriginal && $("mOn").checked;
+  if (useOrig) { if (!curBufA) curBufA = toBuffer(c, originalSong()); }
+  else if (!curBuf) curBuf = toBuffer(c, finalSong());
   if (source) { const old = source; source = null; old.onended = null; try { old.stop(); } catch (_) {} }
-  const buf = curBuf;
+  const buf = useOrig ? curBufA : curBuf;
   const src = c.createBufferSource();
   src.buffer = buf;
   src.connect(c.destination);
@@ -875,7 +893,7 @@ function showPlayer(cfg) {
     box.appendChild(d);
   });
   peaks = [];
-  curBuf = null;
+  curBuf = curBufA = null;
   setPlayIcon(false);
   drawWave(0);
   try {
@@ -904,8 +922,17 @@ $("wave").addEventListener("click", (e) => {
 });
 window.addEventListener("resize", () => { peaks = []; if (song && songParts) drawWave(source ? Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration)) : 0); });
 // when mastering changes, the next play uses the new sound
-for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = null; });
-$("mReset").addEventListener("click", () => { curBuf = null; });
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mClip", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = curBufA = null; });
+$("mReset").addEventListener("click", () => { curBuf = curBufA = null; });
+function setAB(orig) {
+  abOriginal = orig;
+  $("abMaster").classList.toggle("on", !orig); $("abOrig").classList.toggle("on", orig);
+  $("abMaster").setAttribute("aria-pressed", String(!orig)); $("abOrig").setAttribute("aria-pressed", String(orig));
+  if (source && song) startAt(Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration))); // keep the place
+}
+$("abMaster").addEventListener("click", () => setAB(false));
+$("abOrig").addEventListener("click", () => setAB(true));
+$("mOn").addEventListener("input", () => { const off = !$("mOn").checked; $("abRow").hidden = off; $("abNote").hidden = off; if (off && abOriginal) setAB(false); });
 
 // In the Android app the web view cannot save blobs, so write the file to the app's cache in
 // pieces and open the phone's share sheet, where it can be saved to Files, Drive and so on.
