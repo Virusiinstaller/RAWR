@@ -596,7 +596,7 @@ $("sampleReset").addEventListener("click", () => {
 });
 
 // ---- mastering: applied to the finished mix on Play / Download, so it can change without regenerating ----
-const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, mb: [0, 0, 0], width: 1, clip: 0, mono: true, target: "-11", on: true };
+const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, mb: [0.2, 0.2, 0.2], width: 1, clip: 0, mono: true, target: "-11", on: true };
 let masterCache = { key: "", result: null };
 function masterOpts() {
   const t = $("mTarget").value;
@@ -718,7 +718,7 @@ for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGl
 }
 $("mReset").addEventListener("click", () => {
   $("mLow").value = M_DEFAULT.low; $("mBass").value = 0; $("mMid").value = 0; $("mTreble").value = 0;
-  $("mGlue").value = M_DEFAULT.glue; $("mMBLow").value = 0; $("mMBMid").value = 0; $("mMBHigh").value = 0; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
+  $("mGlue").value = M_DEFAULT.glue; $("mMBLow").value = M_DEFAULT.mb[0]; $("mMBMid").value = M_DEFAULT.mb[1]; $("mMBHigh").value = M_DEFAULT.mb[2]; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
   $("mTarget").value = M_DEFAULT.target; $("mOn").checked = true;
   $("bOn").checked = true; $("bAmt").value = 0.7;
   updateMasterInfo();
