@@ -855,6 +855,7 @@ function setPlayIcon(playing) {
 function showPlayer(cfg) {
   const dur = song.channels[0].length / song.sampleRate;
   $("player").hidden = false;
+  setTimeout(() => $("player").scrollIntoView({ behavior: "smooth", block: "center" }), 150);
   $("pTitle").textContent = $("songname").value.trim() || "Untitled";
   $("pMeta").textContent = `${cfg.tempo} BPM · ${cfg.bars} bars · seed ${$("seed").value}`;
   $("pTotal").textContent = fmtT(dur);
