@@ -58,6 +58,7 @@ const EFFECTS = [
 const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.not.includes(s.id));
 const SWITCHES = [
   { key: "keepPitch",    label: "Keep pitch when fitting to the tempo" },
+  { key: "oneShots",     label: "Treat very short samples as one-shots (kicks, hits)" },
   { key: "tapedeck",     label: "Tape saturation" },
   { key: "oneWordDelay", label: "Echo in the gaps", only: ["melody", "strings", "vocals"] },
 ];
@@ -65,6 +66,8 @@ const SWITCHES = [
 // Every section follows the master structure unless it is unlinked. Chords start
 // linked too; chords start linked, and can be unlinked like the others.
 for (const s of SECTIONS) if (s.linked === undefined) s.linked = true;
+// very short samples are treated as one-shots unless a section turns that off
+for (const s of SECTIONS) if (s.settings.oneShots === undefined) s.settings.oneShots = true;
 const MASTER_DEFAULT = "ABCDEFG";
 // A structure is up to 7 parts, lettered A to G.
 const clean = (v) => String(v).toUpperCase().replace(/[^A-G]/g, "").slice(0, 7);
@@ -174,7 +177,7 @@ function buildEffects(s) {
     const label = document.createElement("label");
     label.className = "check";
     label.innerHTML = `<input type="checkbox" ${s.settings[sw.key] ? "checked" : ""}> ${sw.label}`;
-    label.querySelector("input").addEventListener("change", (e) => { s.settings[sw.key] = e.target.checked; });
+    label.querySelector("input").addEventListener("change", (e) => { s.settings[sw.key] = e.target.checked; if (sw.key === "oneShots") refresh(s); });
     box.appendChild(label);
   }
 }
@@ -418,9 +421,9 @@ function refresh(s) {
     const chip = document.createElement("span");
     chip.className = "chip";
     const found = autoBars() ? (samples.get(`${s.id}/${name}`) || {}).detected : null;
-    const isOne = autoBars() && (samples.get(`${s.id}/${name}`) || {}).oneShot;
+    const isOne = autoBars() && s.settings.oneShots !== false && (samples.get(`${s.id}/${name}`) || {}).oneShot;
     chip.textContent = found ? `${name} · ${found.bars} bar${found.bars === 1 ? "" : "s"}` : isOne ? `${name} · one-shot` : name;
-    if (isOne) chip.title = "A single hit: RAWR plays it at its own length on the beat. Type bars in this section to treat it as a loop instead.";
+    if (isOne) chip.title = "A single hit: RAWR plays it at its own length on the beat. Untick the one-shots box in this section's Effects to treat it as a loop instead.";
     if (found) chip.title = `Detected ${found.bars} bars at about ${found.bpm} BPM (from the ${found.source})`;
     const L = lv.get(name), bl = (samples.get(`${s.id}/${name}`) || {}).loudness;
     if (autoLevel() && L && Math.abs(L.db) >= 0.1) {

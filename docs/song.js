@@ -224,7 +224,7 @@ export async function generateSong(cfg, samples, onProgress) {
       const typed = p.loopBars ?? (track.settings || {}).loopBars;
       po.loopBars = typed ?? (cfg.autoBars === false ? undefined : sample.detectedBars) ?? o.loopBars;
       // a single hit is placed on the grid at its own length rather than stretched over bars
-      const asLoop = sample.oneShot && typed == null && cfg.autoBars !== false
+      const asLoop = sample.oneShot && typed == null && cfg.autoBars !== false && (track.settings || {}).oneShots !== false
         ? oneShotLoop(sample, { ...po, loopBars: o.loopBars }, track.name, sampleName) : null;
       if (asLoop) po.loopBars = o.loopBars;
       let piece = renderBeats(asLoop || sample, po, rng);
