@@ -1,5 +1,5 @@
 // Mastering for the finished song (new in RAWR; not part of schollz's raw).
-// Chain: low cut -> tone (bass / mid / treble) -> glue compressor -> stereo
+// Chain: low cut -> tone (bass / mid / treble) -> multiband -> glue compressor -> stereo
 // width (with optional mono bass) -> loudness target -> soft clip -> ceiling limiter.
 import { loudness } from "./level.js";
 
@@ -38,15 +38,12 @@ export function run(x, c) {
 const stereo = (buf) => (buf.channels.length >= 2 ? buf.channels : [buf.channels[0], buf.channels[0]]);
 const peakOf = (chs) => { let p = 0; for (const c of chs) for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > p) p = a; } return p; };
 
-// ---- glue compressor: stereo-linked, soft knee, amount 0..1 ----
-function compress(chs, sr, amount) {
-  const thresh = -8 - 14 * amount;       // dB
-  const ratio = 1.5 + 2.5 * amount;
-  const knee = 6;
-  const atk = Math.exp(-1 / (0.02 * sr)), rel = Math.exp(-1 / (0.15 * sr));
+// ---- compressor: stereo-linked, soft knee. Returns the audio and how much it turned down. ----
+function compress(chs, sr, { thresh, ratio, knee = 6, atkS = 0.02, relS = 0.15 }) {
+  const atk = Math.exp(-1 / (atkS * sr)), rel = Math.exp(-1 / (relS * sr));
   const n = chs[0].length;
   const out = chs.map(() => new Float32Array(n));
-  let gr = 0; // current gain reduction in dB (>= 0)
+  let gr = 0, sum = 0, max = 0; // gain reduction in dB (>= 0): now, total, highest
   for (let i = 0; i < n; i++) {
     let a = 0;
     for (const c of chs) { const v = Math.abs(c[i]); if (v > a) a = v; }
@@ -58,10 +55,40 @@ function compress(chs, sr, amount) {
     else target = (1 - 1 / ratio) * over;
     const k = target > gr ? atk : rel;
     gr = k * gr + (1 - k) * target;
+    sum += gr; if (gr > max) max = gr;
     const g = Math.pow(10, -gr / 20);
     chs.forEach((c, ch) => { out[ch][i] = c[i] * g; });
   }
-  return out;
+  return { out, avg: sum / n, max };
+}
+// glue: one gentle compressor on the whole mix, amount 0..1
+const glueComp = (chs, sr, amount) => compress(chs, sr, { thresh: -8 - 14 * amount, ratio: 1.5 + 2.5 * amount });
+
+// ---- multiband: split into low / mid / high, compress each on its own, add them back ----
+// The split is exact (the three bands add up to the input). The threshold of each band follows
+// that band's own average level, so it works the same on quiet and loud songs; more amount means
+// a lower threshold and a higher ratio. The low band is slower so kick and sub punch get through.
+const MB_SPLIT = [120, 2500];
+const MB_BANDS = [{ atkS: 0.03, relS: 0.12 }, { atkS: 0.012, relS: 0.1 }, { atkS: 0.004, relS: 0.07 }];
+function multiband(chs, sr, amount) {
+  const n = chs[0].length;
+  const lp = biquad("lp", sr, MB_SPLIT[0]), hp = biquad("hp", sr, MB_SPLIT[1]);
+  const low = chs.map((c) => run(run(c, lp), lp));
+  const rest = chs.map((c, ch) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = c[i] - low[ch][i]; return y; });
+  const high = rest.map((c) => run(run(c, hp), hp));
+  const mid = rest.map((c, ch) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = c[i] - high[ch][i]; return y; });
+  const bands = [low, mid, high];
+  const outBands = [], stats = [];
+  bands.forEach((b, bi) => {
+    let p = 0;
+    for (const c of b) for (let i = 0; i < n; i += 4) p += c[i] * c[i];
+    const rmsDb = 10 * Math.log10(p / (b.length * Math.ceil(n / 4)) + 1e-12);
+    if (rmsDb < -70) { outBands.push(b); stats.push({ avg: 0, max: 0 }); return; }
+    const r = compress(b, sr, { thresh: rmsDb + 4 - 3 * amount, ratio: 1.4 + 2.6 * amount, ...MB_BANDS[bi] });
+    outBands.push(r.out); stats.push({ avg: r.avg, max: r.max });
+  });
+  const out = chs.map((_, ch) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = outBands[0][ch][i] + outBands[1][ch][i] + outBands[2][ch][i]; return y; });
+  return { out, stats };
 }
 
 // ---- soft clip: rounds off only the tallest peaks (fast drum hits) so the limiter has less to do.
@@ -99,21 +126,25 @@ function brickwall(chs, sr, ceil) {
   const rel = 1 - Math.exp(-1 / (0.08 * sr));
   let sum = 0, prev = 1;
   const out = chs.map(() => new Float32Array(n));
+  let grSum = 0, grMax = 0;
   for (let i = 0; i < n; i++) {
     sum += m[i]; if (i >= N) sum -= m[i - N];
     const gs = sum / Math.min(N, i + 1);
     prev = Math.min(gs, prev + (1 - prev) * rel);
+    const gr = -20 * Math.log10(prev);
+    grSum += gr; if (gr > grMax) grMax = gr;
     chs.forEach((c, ch) => { out[ch][i] = c[i] * prev; });
   }
-  return out;
+  return { out, avg: grSum / n, max: grMax };
 }
 
-// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), width (0-2),
+// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), multiband (0-1), width (0-2),
 //         monoBass (bool), clip (0-1 soft clip), target (LUFS, null = just peak-normalise), ceiling (dB) }
-// Returns { buffer, info: { before, after (LUFS), peakDb } }.
+// Returns { buffer, info: { before, after (LUFS), peakDb, meters } }; meters has how much each stage
+// turned the sound down in dB ({ avg, max }), or null for a stage that was off.
 export function master(buf, opts = {}) {
   const sr = buf.sampleRate;
-  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
+  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, multiband: 0, width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
   let chs = stereo(buf).map((c) => c.slice());
   const before = loudness({ sampleRate: sr, channels: chs });
 
@@ -124,7 +155,12 @@ export function master(buf, opts = {}) {
   if (o.treble) stages.push(biquad("highshelf", sr, 8000, o.treble));
   for (const st of stages) chs = chs.map((c) => run(c, st));
 
-  if (o.glue > 0) chs = compress(chs, sr, o.glue);
+  const meters = { low: null, mid: null, high: null, glue: null, limiter: null };
+  if (o.multiband > 0) {
+    const r = multiband(chs, sr, o.multiband);
+    chs = r.out; [meters.low, meters.mid, meters.high] = r.stats;
+  }
+  if (o.glue > 0) { const r = glueComp(chs, sr, o.glue); chs = r.out; meters.glue = { avg: r.avg, max: r.max }; }
 
   if (o.width !== 1 || o.monoBass) {
     const n = chs[0].length, M = new Float32Array(n), S = new Float32Array(n);
@@ -149,7 +185,8 @@ export function master(buf, opts = {}) {
     else {
       let gDb = Math.min(o.target - l0, 24);
       for (let it = 0; it < 4; it++) {
-        out = brickwall(softClip(scale(Math.pow(10, gDb / 20)), o.clip), sr, ceil);
+        const r = brickwall(softClip(scale(Math.pow(10, gDb / 20)), o.clip), sr, ceil);
+        out = r.out; meters.limiter = { avg: r.avg, max: r.max };
         const l = loudness({ sampleRate: sr, channels: out });
         if (!Number.isFinite(l) || Math.abs(l - o.target) < 0.3) break;
         gDb = Math.min(gDb + (o.target - l), 24);
@@ -157,5 +194,5 @@ export function master(buf, opts = {}) {
     }
   }
   const buffer = { sampleRate: sr, channels: out };
-  return { buffer, info: { before, after: loudness(buffer), peakDb: 20 * Math.log10(peakOf(out) || 1e-9) } };
+  return { buffer, info: { before, after: loudness(buffer), peakDb: 20 * Math.log10(peakOf(out) || 1e-9), meters } };
 }

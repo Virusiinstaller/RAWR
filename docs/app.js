@@ -6,6 +6,7 @@ import { randomSongName, slug } from "./names.js";
 import { detectBars, isOneShot } from "./detect.js";
 import { master } from "./master.js";
 import { balance } from "./balance.js";
+import { spectrum, SPEC_LOW, SPEC_HIGH } from "./meters.js";
 import { EQ_PRESETS, EQ_DEFAULT, STYLES } from "./eq.js";
 import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
@@ -595,13 +596,13 @@ $("sampleReset").addEventListener("click", () => {
 });
 
 // ---- mastering: applied to the finished mix on Play / Download, so it can change without regenerating ----
-const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, width: 1, clip: 0, mono: true, target: "-11", on: true };
+const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, mb: 0, width: 1, clip: 0, mono: true, target: "-11", on: true };
 let masterCache = { key: "", result: null };
 function masterOpts() {
   const t = $("mTarget").value;
   return {
     lowCut: Number($("mLow").value), bass: Number($("mBass").value), mid: Number($("mMid").value),
-    treble: Number($("mTreble").value), glue: Number($("mGlue").value), width: Number($("mWidth").value), clip: Number($("mClip").value),
+    treble: Number($("mTreble").value), glue: Number($("mGlue").value), multiband: Number($("mMB").value), width: Number($("mWidth").value), clip: Number($("mClip").value),
     monoBass: $("mMono").checked, target: t === "" ? null : Number(t), ceiling: -1,
   };
 }
@@ -636,11 +637,13 @@ function updateMasterInfo() {
     const v = Number($(id).value); $(o).textContent = `${v > 0 ? "+" : ""}${v} dB`;
   }
   $("mGlueOut").textContent = Number($("mGlue").value).toFixed(2);
+  $("mMBOut").textContent = Number($("mMB").value) ? Number($("mMB").value).toFixed(2) : "off";
   $("mWidthOut").textContent = Number($("mWidth").value).toFixed(2);
   $("mClipOut").textContent = Number($("mClip").value) ? Number($("mClip").value).toFixed(2) : "off";
   $("mCount").textContent = $("mOn").checked ? "on" : "off";
   $("bAmtOut").textContent = Number($("bAmt").value).toFixed(2);
   if (!song) {
+    $("mMeters").hidden = true;
     $("mInfo").textContent = "Generate a song to see its loudness.";
     $("bInfo").textContent = "Generate a song to see what it changes.";
     return;
@@ -654,13 +657,58 @@ function updateMasterInfo() {
     const more = bal.report.lines.length > 6 ? `\n…and ${bal.report.lines.length - 6} more ${bal.report.lines.length - 6 > 1 ? "parts" : "part"}` : "";
     $("bInfo").textContent = `Moved ${bal.report.moved} section-parts (largest ${bal.report.max.toFixed(1)} dB).\n${shown}${more}`;
   }
-  if (!$("mOn").checked) { $("mInfo").textContent = "Mastering is off: you get the song as generated."; return; }
+  if (!$("mOn").checked) { $("mMeters").hidden = true; $("mInfo").textContent = "Mastering is off: you get the song as generated."; return; }
   finalSong();
   const i = masterCache.result.info;
   $("mInfo").textContent = `Loudness ${fmtDb(i.after)} LUFS (was ${fmtDb(i.before)}), highest peak ${fmtDb(i.peakDb)} dB.`;
+  drawMeters();
 }
+
+// ---- meters: spectrum before / after, and how far each stage turned the sound down ----
+function drawSpectrum(cv, before, after) {
+  const w = cv.clientWidth || 330, h = 150, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const top = Math.max(...after, ...before) + 2, range = 66, bottom = 16, plotH = h - bottom;
+  const y = (db) => plotH - Math.max(0, Math.min(1, (db - (top - range)) / range)) * plotH;
+  g.strokeStyle = "#2a2a2a"; g.fillStyle = "#8a8a8a"; g.font = "10px 'JetBrains Mono',monospace"; g.lineWidth = 1;
+  for (const f of [50, 100, 500, 1000, 5000, 10000]) {
+    const x = (Math.log(f / SPEC_LOW) / Math.log(SPEC_HIGH / SPEC_LOW)) * w;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, plotH); g.stroke();
+    g.fillText(f >= 1000 ? `${f / 1000}k` : String(f), Math.min(x + 2, w - 18), h - 3);
+  }
+  const n = after.length, bw = w / n;
+  const grad = g.createLinearGradient(0, 0, 0, plotH);
+  grad.addColorStop(0, "#E8505C"); grad.addColorStop(1, "#7a2a31");
+  g.fillStyle = grad;
+  for (let i = 0; i < n; i++) { const yy = y(after[i]); g.fillRect(i * bw + 1, yy, Math.max(1, bw - 2), plotH - yy); }
+  g.strokeStyle = "#D9D9D9"; g.lineWidth = 1.5; g.beginPath();
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) * bw; if (i) g.lineTo(x, y(before[i])); else g.moveTo(x, y(before[i])); }
+  g.stroke();
+}
+function drawMeters() {
+  const res = masterCache.result;
+  if (!res || !song) { $("mMeters").hidden = true; return; }
+  $("mMeters").hidden = false;
+  if (!res.spec) res.spec = { after: spectrum(res.buffer), before: spectrum(originalSong()) };
+  drawSpectrum($("mSpec"), res.spec.before, res.spec.after);
+  const rows = [["Low band", "low"], ["Mid band", "mid"], ["High band", "high"], ["Glue", "glue"], ["Limiter", "limiter"]];
+  const box = $("mGR");
+  box.innerHTML = "";
+  for (const [label, key] of rows) {
+    const m = res.info.meters && res.info.meters[key];
+    const row = document.createElement("div");
+    row.className = "gr-row";
+    const pct = m ? Math.min(100, (m.max / 12) * 100) : 0, avg = m ? Math.min(100, (m.avg / 12) * 100) : 0;
+    row.innerHTML = `<span class="gl">${label}</span><span class="gb"><i style="width:${pct}%"></i><b style="width:${avg}%"></b></span><span class="gv">${m ? `${m.avg.toFixed(1)} / ${m.max.toFixed(1)}` : "off"}</span>`;
+    box.appendChild(row);
+  }
+}
+window.addEventListener("resize", () => { if (song && !$("mMeters").hidden) drawMeters(); });
 let masterTimer = null;
-for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mClip", "mMono", "mTarget"]) {
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mMB", "mWidth", "mClip", "mMono", "mTarget"]) {
   const el = $(id);
   el.addEventListener("input", () => {
     $("mCount").textContent = $("mOn").checked ? "on" : "off";
@@ -670,7 +718,7 @@ for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGl
 }
 $("mReset").addEventListener("click", () => {
   $("mLow").value = M_DEFAULT.low; $("mBass").value = 0; $("mMid").value = 0; $("mTreble").value = 0;
-  $("mGlue").value = M_DEFAULT.glue; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
+  $("mGlue").value = M_DEFAULT.glue; $("mMB").value = 0; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
   $("mTarget").value = M_DEFAULT.target; $("mOn").checked = true;
   $("bOn").checked = true; $("bAmt").value = 0.7;
   updateMasterInfo();
@@ -693,7 +741,7 @@ for (const st of STYLES) {
     }
     const m = st.m;
     $("mLow").value = m.low; $("mBass").value = m.bass; $("mMid").value = m.mid; $("mTreble").value = m.treble;
-    $("mGlue").value = m.glue; $("mWidth").value = m.width; $("mClip").value = m.clip || 0; $("mMono").checked = m.mono;
+    $("mGlue").value = m.glue; $("mMB").value = m.mb || 0; $("mWidth").value = m.width; $("mClip").value = m.clip || 0; $("mMono").checked = m.mono;
     curBuf = curBufA = null;
     $("mTarget").value = m.target; $("mOn").checked = true;
     $("styleNote").textContent = `${st.label} applied: EQ preset on all sections and mastering set.`;
@@ -922,7 +970,7 @@ $("wave").addEventListener("click", (e) => {
 });
 window.addEventListener("resize", () => { peaks = []; if (song && songParts) drawWave(source ? Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration)) : 0); });
 // when mastering changes, the next play uses the new sound
-for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mWidth", "mClip", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = curBufA = null; });
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mMB", "mWidth", "mClip", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = curBufA = null; });
 $("mReset").addEventListener("click", () => { curBuf = curBufA = null; });
 function setAB(orig) {
   abOriginal = orig;

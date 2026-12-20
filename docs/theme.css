@@ -148,3 +148,13 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .ab button.on{background:var(--acc);color:#121212;border-color:var(--acc)}
 #abNote{margin:0 0 4px;font-size:.78rem}
 .ab{margin:14px 0 6px}
+
+/* meters */
+#mSpec{display:block;width:100%;height:150px;background:#161616;border:1px solid var(--line);border-radius:12px}
+.gr{display:grid;gap:8px;margin:10px 0}
+.gr-row{display:grid;grid-template-columns:78px 1fr 84px;align-items:center;gap:8px;font-size:.78rem}
+.gr .gl{color:var(--mut)}
+.gr .gb{position:relative;height:10px;background:#222;border-radius:5px;overflow:hidden}
+.gr .gb i{position:absolute;left:0;top:0;bottom:0;background:#6B3a3f;border-radius:5px}
+.gr .gb b{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:5px}
+.gr .gv{font-family:'JetBrains Mono',monospace;font-size:.72rem;text-align:right}
