@@ -1,6 +1,6 @@
 // Mastering for the finished song (new in RAWR; not part of schollz's raw).
 // Chain: low cut -> tone (bass / mid / treble) -> multiband -> glue compressor -> stereo
-// width (with optional mono bass) -> loudness target -> soft clip -> ceiling limiter.
+// width (with optional mono bass) -> loudness target -> soft clip -> true-peak limiter.
 import { loudness } from "./level.js";
 
 // ---- biquads (RBJ cookbook) ----
@@ -93,6 +93,50 @@ function multiband(chs, sr, amounts) {
   return { out, stats };
 }
 
+// ---- true peak: the highest level of the signal between the samples too ----
+// Played back or converted to MP3, the waveform is rebuilt between the samples and can rise above
+// the highest sample. We rebuild it 4x (windowed sinc) to find those peaks. Only spots where the
+// neighbouring samples are already fairly high can hide one, so the rest are skipped for speed.
+const TP_BEFORE = 5, TP_TAPS = 12;
+const TP_PHASES = [1, 2, 3].map((p) => {
+  const h = new Float64Array(TP_TAPS);
+  let sum = 0;
+  for (let j = 0; j < TP_TAPS; j++) {
+    const x = j - TP_BEFORE - p / 4;
+    h[j] = (Math.sin(Math.PI * x) / (Math.PI * x)) * (0.5 + 0.5 * Math.cos((Math.PI * x) / 6.5));
+    sum += h[j];
+  }
+  for (let j = 0; j < TP_TAPS; j++) h[j] /= sum;
+  return h;
+});
+// highest level between sample i and i + 1 of channel c
+function betweenPeak(c, i) {
+  const n = c.length;
+  let best = 0;
+  for (const h of TP_PHASES) {
+    let v = 0;
+    for (let j = 0; j < TP_TAPS; j++) { const k = i + j - TP_BEFORE; if (k >= 0 && k < n) v += c[k] * h[j]; }
+    if (Math.abs(v) > best) best = Math.abs(v);
+  }
+  return best;
+}
+// the level the true peak reaches at sample i (the sample itself and the stretch after it)
+function truePeakAt(chs, i, gate) {
+  let a = 0, near = 0;
+  for (const c of chs) {
+    const v = Math.abs(c[i]); if (v > a) a = v;
+    const w = Math.max(v, Math.abs(c[i + 1] || 0), Math.abs(c[i - 1] || 0)); if (w > near) near = w;
+  }
+  if (near > gate) for (const c of chs) { const b = betweenPeak(c, i); if (b > a) a = b; }
+  return a;
+}
+export function truePeak(chs) {
+  let p = 0;
+  const n = chs[0].length;
+  for (let i = 0; i < n; i++) { const a = truePeakAt(chs, i, 0.3); if (a > p) p = a; }
+  return p;
+}
+
 // ---- soft clip: rounds off only the tallest peaks (fast drum hits) so the limiter has less to do.
 // amount 0..1; the knee starts at 1 - amount / 2 of full scale and everything above it is
 // curved smoothly towards full scale. Nothing below the knee is touched.
@@ -109,13 +153,12 @@ function softClip(chs, amount) {
   });
 }
 
-// ---- brickwall ceiling limiter, ~2 ms look-ahead, 80 ms release ----
+// ---- true-peak ceiling limiter, ~2 ms look-ahead, 80 ms release ----
 function brickwall(chs, sr, ceil) {
   const n = chs[0].length, N = Math.max(8, Math.round(0.002 * sr));
   const g = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    let a = 0;
-    for (const c of chs) { const v = Math.abs(c[i]); if (v > a) a = v; }
+    const a = truePeakAt(chs, i, ceil * 0.5);
     g[i] = a > ceil ? ceil / a : 1;
   }
   const m = new Float32Array(n);
@@ -142,7 +185,7 @@ function brickwall(chs, sr, ceil) {
 
 // opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), multiband ([low, mid, high], each 0-1), width (0-2),
 //         monoBass (bool), clip (0-1 soft clip), target (LUFS, null = just peak-normalise), ceiling (dB) }
-// Returns { buffer, info: { before, after (LUFS), peakDb, meters } }; meters has how much each stage
+// Returns { buffer, info: { before, after (LUFS), peakDb (true peak, dBTP), meters } }; meters has how much each stage
 // turned the sound down in dB ({ avg, max }), or null for a stage that was off.
 export function master(buf, opts = {}) {
   const sr = buf.sampleRate;
@@ -179,7 +222,7 @@ export function master(buf, opts = {}) {
   const scale = (g) => chs.map((c) => { const y = new Float32Array(c.length); for (let i = 0; i < y.length; i++) y[i] = c[i] * g; return y; });
   let out;
   if (o.target === null || o.target === undefined) {
-    const p = peakOf(chs);
+    const p = truePeak(chs);
     out = p > 0 ? softClip(scale(ceil / p), o.clip) : chs;
   } else {
     // push up to the target loudness, limiting at the ceiling; correct a few times because limiting costs level
@@ -196,6 +239,9 @@ export function master(buf, opts = {}) {
       }
     }
   }
+  // the limiter's smoothing can let a rare peak a hair over; trim the whole song by that hair
+  let tp = truePeak(out);
+  if (tp > ceil * 1.001) { const g = ceil / tp; out = out.map((c) => { const y = new Float32Array(c.length); for (let i = 0; i < y.length; i++) y[i] = c[i] * g; return y; }); tp = ceil; }
   const buffer = { sampleRate: sr, channels: out };
-  return { buffer, info: { before, after: loudness(buffer), peakDb: 20 * Math.log10(peakOf(out) || 1e-9), meters } };
+  return { buffer, info: { before, after: loudness(buffer), peakDb: 20 * Math.log10(tp || 1e-9), meters } };
 }
