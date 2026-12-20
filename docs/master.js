@@ -67,10 +67,10 @@ const glueComp = (chs, sr, amount) => compress(chs, sr, { thresh: -8 - 14 * amou
 // ---- multiband: split into low / mid / high, compress each on its own, add them back ----
 // The split is exact (the three bands add up to the input). The threshold of each band follows
 // that band's own average level, so it works the same on quiet and loud songs; more amount means
-// a lower threshold and a higher ratio. The low band is slower so kick and sub punch get through.
+// a lower threshold and a higher ratio. Each band has its own amount, and 0 leaves a band alone. The low band is slower so kick and sub punch get through.
 const MB_SPLIT = [120, 2500];
 const MB_BANDS = [{ atkS: 0.03, relS: 0.12 }, { atkS: 0.012, relS: 0.1 }, { atkS: 0.004, relS: 0.07 }];
-function multiband(chs, sr, amount) {
+function multiband(chs, sr, amounts) {
   const n = chs[0].length;
   const lp = biquad("lp", sr, MB_SPLIT[0]), hp = biquad("hp", sr, MB_SPLIT[1]);
   const low = chs.map((c) => run(run(c, lp), lp));
@@ -80,6 +80,8 @@ function multiband(chs, sr, amount) {
   const bands = [low, mid, high];
   const outBands = [], stats = [];
   bands.forEach((b, bi) => {
+    const amount = amounts[bi];
+    if (!(amount > 0)) { outBands.push(b); stats.push(null); return; }
     let p = 0;
     for (const c of b) for (let i = 0; i < n; i += 4) p += c[i] * c[i];
     const rmsDb = 10 * Math.log10(p / (b.length * Math.ceil(n / 4)) + 1e-12);
@@ -138,13 +140,13 @@ function brickwall(chs, sr, ceil) {
   return { out, avg: grSum / n, max: grMax };
 }
 
-// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), multiband (0-1), width (0-2),
+// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), multiband ([low, mid, high], each 0-1), width (0-2),
 //         monoBass (bool), clip (0-1 soft clip), target (LUFS, null = just peak-normalise), ceiling (dB) }
 // Returns { buffer, info: { before, after (LUFS), peakDb, meters } }; meters has how much each stage
 // turned the sound down in dB ({ avg, max }), or null for a stage that was off.
 export function master(buf, opts = {}) {
   const sr = buf.sampleRate;
-  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, multiband: 0, width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
+  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, multiband: [0, 0, 0], width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
   let chs = stereo(buf).map((c) => c.slice());
   const before = loudness({ sampleRate: sr, channels: chs });
 
@@ -156,8 +158,9 @@ export function master(buf, opts = {}) {
   for (const st of stages) chs = chs.map((c) => run(c, st));
 
   const meters = { low: null, mid: null, high: null, glue: null, limiter: null };
-  if (o.multiband > 0) {
-    const r = multiband(chs, sr, o.multiband);
+  const mb = Array.isArray(o.multiband) ? o.multiband : [o.multiband, o.multiband, o.multiband]; // one amount per band
+  if (mb.some((v) => v > 0)) {
+    const r = multiband(chs, sr, mb);
     chs = r.out; [meters.low, meters.mid, meters.high] = r.stats;
   }
   if (o.glue > 0) { const r = glueComp(chs, sr, o.glue); chs = r.out; meters.glue = { avg: r.avg, max: r.max }; }

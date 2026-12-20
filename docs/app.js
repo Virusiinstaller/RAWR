@@ -596,13 +596,13 @@ $("sampleReset").addEventListener("click", () => {
 });
 
 // ---- mastering: applied to the finished mix on Play / Download, so it can change without regenerating ----
-const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, mb: 0, width: 1, clip: 0, mono: true, target: "-11", on: true };
+const M_DEFAULT = { low: 30, bass: 0, mid: 0, treble: 0, glue: 0.25, mb: [0, 0, 0], width: 1, clip: 0, mono: true, target: "-11", on: true };
 let masterCache = { key: "", result: null };
 function masterOpts() {
   const t = $("mTarget").value;
   return {
     lowCut: Number($("mLow").value), bass: Number($("mBass").value), mid: Number($("mMid").value),
-    treble: Number($("mTreble").value), glue: Number($("mGlue").value), multiband: Number($("mMB").value), width: Number($("mWidth").value), clip: Number($("mClip").value),
+    treble: Number($("mTreble").value), glue: Number($("mGlue").value), multiband: [Number($("mMBLow").value), Number($("mMBMid").value), Number($("mMBHigh").value)], width: Number($("mWidth").value), clip: Number($("mClip").value),
     monoBass: $("mMono").checked, target: t === "" ? null : Number(t), ceiling: -1,
   };
 }
@@ -637,7 +637,7 @@ function updateMasterInfo() {
     const v = Number($(id).value); $(o).textContent = `${v > 0 ? "+" : ""}${v} dB`;
   }
   $("mGlueOut").textContent = Number($("mGlue").value).toFixed(2);
-  $("mMBOut").textContent = Number($("mMB").value) ? Number($("mMB").value).toFixed(2) : "off";
+  for (const k of ["Low", "Mid", "High"]) { const v = Number($(`mMB${k}`).value); $(`mMB${k}Out`).textContent = v ? v.toFixed(2) : "off"; }
   $("mWidthOut").textContent = Number($("mWidth").value).toFixed(2);
   $("mClipOut").textContent = Number($("mClip").value) ? Number($("mClip").value).toFixed(2) : "off";
   $("mCount").textContent = $("mOn").checked ? "on" : "off";
@@ -708,7 +708,7 @@ function drawMeters() {
 }
 window.addEventListener("resize", () => { if (song && !$("mMeters").hidden) drawMeters(); });
 let masterTimer = null;
-for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mMB", "mWidth", "mClip", "mMono", "mTarget"]) {
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mMBLow", "mMBMid", "mMBHigh", "mWidth", "mClip", "mMono", "mTarget"]) {
   const el = $(id);
   el.addEventListener("input", () => {
     $("mCount").textContent = $("mOn").checked ? "on" : "off";
@@ -718,7 +718,7 @@ for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGl
 }
 $("mReset").addEventListener("click", () => {
   $("mLow").value = M_DEFAULT.low; $("mBass").value = 0; $("mMid").value = 0; $("mTreble").value = 0;
-  $("mGlue").value = M_DEFAULT.glue; $("mMB").value = 0; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
+  $("mGlue").value = M_DEFAULT.glue; $("mMBLow").value = 0; $("mMBMid").value = 0; $("mMBHigh").value = 0; $("mWidth").value = 1; $("mClip").value = 0; $("mMono").checked = true;
   $("mTarget").value = M_DEFAULT.target; $("mOn").checked = true;
   $("bOn").checked = true; $("bAmt").value = 0.7;
   updateMasterInfo();
@@ -741,7 +741,7 @@ for (const st of STYLES) {
     }
     const m = st.m;
     $("mLow").value = m.low; $("mBass").value = m.bass; $("mMid").value = m.mid; $("mTreble").value = m.treble;
-    $("mGlue").value = m.glue; $("mMB").value = m.mb || 0; $("mWidth").value = m.width; $("mClip").value = m.clip || 0; $("mMono").checked = m.mono;
+    $("mGlue").value = m.glue; { const mb = m.mb || [0, 0, 0]; $("mMBLow").value = mb[0]; $("mMBMid").value = mb[1]; $("mMBHigh").value = mb[2]; } $("mWidth").value = m.width; $("mClip").value = m.clip || 0; $("mMono").checked = m.mono;
     curBuf = curBufA = null;
     $("mTarget").value = m.target; $("mOn").checked = true;
     $("styleNote").textContent = `${st.label} applied: EQ preset on all sections and mastering set.`;
@@ -970,7 +970,7 @@ $("wave").addEventListener("click", (e) => {
 });
 window.addEventListener("resize", () => { peaks = []; if (song && songParts) drawWave(source ? Math.max(0, Math.min(1, (getCtx().currentTime - playStart) / playDuration)) : 0); });
 // when mastering changes, the next play uses the new sound
-for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mMB", "mWidth", "mClip", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = curBufA = null; });
+for (const id of ["bOn", "bAmt", "mOn", "mLow", "mBass", "mMid", "mTreble", "mGlue", "mMBLow", "mMBMid", "mMBHigh", "mWidth", "mClip", "mMono", "mTarget"]) $(id).addEventListener("input", () => { curBuf = curBufA = null; });
 $("mReset").addEventListener("click", () => { curBuf = curBufA = null; });
 function setAB(orig) {
   abOriginal = orig;
