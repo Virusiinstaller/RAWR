@@ -3,7 +3,7 @@ import { generateSong, planSamples } from "./song.js";
 import { encodeWav } from "./dsp.js";
 import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
-import { detectBars } from "./detect.js";
+import { detectBars, isOneShot } from "./detect.js";
 import { master } from "./master.js";
 import { balance } from "./balance.js";
 import { EQ_PRESETS, EQ_DEFAULT, STYLES } from "./eq.js";
@@ -418,7 +418,9 @@ function refresh(s) {
     const chip = document.createElement("span");
     chip.className = "chip";
     const found = autoBars() ? (samples.get(`${s.id}/${name}`) || {}).detected : null;
-    chip.textContent = found ? `${name} · ${found.bars} bar${found.bars === 1 ? "" : "s"}` : name;
+    const isOne = autoBars() && (samples.get(`${s.id}/${name}`) || {}).oneShot;
+    chip.textContent = found ? `${name} · ${found.bars} bar${found.bars === 1 ? "" : "s"}` : isOne ? `${name} · one-shot` : name;
+    if (isOne) chip.title = "A single hit: RAWR plays it at its own length on the beat. Type bars in this section to treat it as a loop instead.";
     if (found) chip.title = `Detected ${found.bars} bars at about ${found.bpm} BPM (from the ${found.source})`;
     const L = lv.get(name), bl = (samples.get(`${s.id}/${name}`) || {}).loudness;
     if (autoLevel() && L && Math.abs(L.db) >= 0.1) {
@@ -455,6 +457,7 @@ async function addFiles(s, list, input) {
       const found = detectBars(buf, f.name); // null when it cannot tell
       buf.detectedBars = found ? found.bars : undefined;
       buf.detected = found;
+      buf.oneShot = !found && isOneShot(buf, f.name);
       buf.loudness = loudness(buf);
       buf.peak = peak(buf);
       samples.set(`${s.id}/${f.name}`, buf);

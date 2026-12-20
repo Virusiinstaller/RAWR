@@ -44,6 +44,16 @@ function fromLength(seconds) {
   return best;
 }
 
+// A very short sound with no tempo in its name and no loop length that fits: a single hit
+// (a kick, a snare, a stab), not a loop. RAWR plays these at their natural length on the
+// beat instead of stretching them over bars.
+const ONE_SHOT_MAX = 1.0; // seconds
+export function isOneShot(buf, fileName = "") {
+  if (/bpm\s*\d/i.test(fileName)) return false;
+  const secs = trimmedSeconds(buf);
+  return secs > 0 && secs < ONE_SHOT_MAX && !detectBars(buf, fileName);
+}
+
 // -> { bars, bpm, source: "file name" | "length" } or null
 export function detectBars(buf, fileName = "") {
   const full = buf.channels[0].length / buf.sampleRate;

@@ -46,6 +46,44 @@ function stretchCached(loop, len) {
 
 // Render `o.bars` bars from one loop: retime, cut into beats, randomly edit.
 // No sweep or normalizing here, so the result can be mixed with other tracks.
+// A single hit (kick, snare, stab...) is not stretched over bars, which smears it. It is placed
+// at its own length on a sixteenth-note grid instead, forming a short pattern that then goes
+// through the same beat editing as any loop. Beat 1 always has a hit; the other steps are
+// picked at random, more on the beat than off it, and busier for drums than for pads. The
+// pattern depends only on the seed and the file, so a file used in several parts has the
+// same pattern in each.
+const ONE_SHOT_DENSITY = { drums: 0.3, bass: 0.18, chords: 0.12, melody: 0.16, strings: 0.08, vocals: 0.08, fx: 0.06 };
+function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+export function oneShotLoop(hit, o, trackName, key) {
+  const sr = hit.sampleRate, numCh = hit.channels.length;
+  const beatLen = Math.round((60 / o.tempo) * sr), bars = Math.max(1, Math.round(o.loopBars || 2));
+  const stepLen = beatLen / 4, steps = bars * 16;
+  const len = beatLen * bars * 4;
+  // the hit without the silence before it, so it lands exactly on the grid
+  const quiet = 0.001;
+  let a = 0;
+  while (a < hit.channels[0].length && !hit.channels.some((c) => Math.abs(c[a]) > quiet)) a++;
+  const h = dsp.slice(hit, a, hit.channels[0].length);
+  const prng = dsp.makeRng(o.seed * 7919 + hashStr(`${trackName}/${key}`));
+  const density = ONE_SHOT_DENSITY[trackName] ?? 0.15;
+  const out = hit.channels.map(() => new Float32Array(len));
+  for (let st = 0; st < steps; st++) {
+    const weight = st % 4 === 0 ? 2 : st % 2 === 0 ? 1 : 0.5;
+    const on = st === 0 || prng() < density * weight;
+    const accent = st === 0 ? 1 : 0.7 + 0.3 * prng();
+    if (!on) continue;
+    const at = Math.round(st * stepLen);
+    h.channels.forEach((c, ch) => {
+      const n = Math.min(c.length, len - at);
+      for (let i = 0; i < n; i++) out[ch][at + i] += c[i] * accent;
+    });
+  }
+  // let the last hit end cleanly at the end of the pattern
+  const fade = Math.min(Math.round(0.01 * sr), len);
+  out.forEach((c) => { for (let i = 0; i < fade; i++) c[len - 1 - i] *= i / fade; });
+  return { sampleRate: sr, channels: out };
+}
+
 export function renderBeats(loop, o, rng) {
   const sr = loop.sampleRate;
   const numCh = loop.channels.length;
@@ -54,7 +92,8 @@ export function renderBeats(loop, o, rng) {
   const beatLen = Math.round((60 / o.tempo) * sr);
   const loopBeats = Math.max(1, Math.round(o.loopBars * 4));
   // keepPitch: stretch in time (pitch stays); otherwise resample like the original (pitch follows speed)
-  const fitted = o.keepPitch ? stretchCached(loop, beatLen * loopBeats) : dsp.resample(loop, beatLen * loopBeats);
+  const target = beatLen * loopBeats;
+  const fitted = loop.channels[0].length === target ? loop : o.keepPitch ? stretchCached(loop, beatLen * loopBeats) : dsp.resample(loop, beatLen * loopBeats);
 
   // 2. Cut the loop into one-beat slices.
   const slices = [];
@@ -184,7 +223,11 @@ export async function generateSong(cfg, samples, onProgress) {
       // sample length in bars: typed for the section or part, else detected, else the default
       const typed = p.loopBars ?? (track.settings || {}).loopBars;
       po.loopBars = typed ?? (cfg.autoBars === false ? undefined : sample.detectedBars) ?? o.loopBars;
-      let piece = renderBeats(sample, po, rng);
+      // a single hit is placed on the grid at its own length rather than stretched over bars
+      const asLoop = sample.oneShot && typed == null && cfg.autoBars !== false
+        ? oneShotLoop(sample, { ...po, loopBars: o.loopBars }, track.name, sampleName) : null;
+      if (asLoop) po.loopBars = o.loopBars;
+      let piece = renderBeats(asLoop || sample, po, rng);
       // part effects, in the order of sampswap.go
       if (po.sidechain > 0) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
       if (po.filterIn > 0 || po.filterOut > 0) piece = dsp.filterInOut(piece, po.tempo, po.filterIn, po.filterOut);
