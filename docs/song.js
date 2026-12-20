@@ -223,9 +223,9 @@ export async function generateSong(cfg, samples, onProgress) {
     if (io && pieces.length > 1) {
       // a sound that is not in the intro / outro is silent for the whole first / last part
       if (track.inIntro === false) buf.channels.forEach((c) => c.fill(0, 0, introLen));
-      else buf = applyIntro(buf, introLen, io.enter[ti], o.tempo);
+      else buf = applyIntro(buf, introLen, io.enter[ti], o.tempo, io.introCut);
       if (track.inOutro === false) buf.channels.forEach((c) => c.fill(0, Math.max(0, c.length - outroLen)));
-      else buf = applyOutro(buf, outroLen, io.exit[ti], o.tempo);
+      else buf = applyOutro(buf, outroLen, io.exit[ti], o.tempo, io.outroCut, io.outroFadeBeats);
     }
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
   }
