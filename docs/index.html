@@ -88,6 +88,13 @@
     </div>
   </details>
 
+
+  <div class="row collapse-row">
+    <button class="ghost" id="collapseAll">Collapse all sections</button>
+    <button class="ghost" id="expandAll">Expand all sections</button>
+  </div>
+  <div id="sections"></div>
+
   <section class="player" id="player" hidden aria-label="Player">
     <div class="pTop"><span>Now playing</span></div>
     <div class="pTitle" id="pTitle"></div>
@@ -104,12 +111,6 @@
     </div>
     <div class="tiles pChips"><div><b id="pLufs">-</b><span>LUFS</span></div><div><b id="pPeak">-</b><span>Peak dB</span></div><div><b id="pCount">-</b><span>Parts</span></div></div>
   </section>
-
-  <div class="row collapse-row">
-    <button class="ghost" id="collapseAll">Collapse all sections</button>
-    <button class="ghost" id="expandAll">Expand all sections</button>
-  </div>
-  <div id="sections"></div>
 
   <section class="buttons">
     <button id="generate" disabled>Generate</button>
