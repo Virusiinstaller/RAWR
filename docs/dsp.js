@@ -331,8 +331,9 @@ export function mix(bufs) {
 }
 
 // ---------------------------------------------------------------------------
-// Effects ported from schollz/raw (sampswap.go and the SuperCollider synths in
-// raw.sc). They are simple versions made with plain JavaScript.
+// Effects. The idea of each one (stutter, reverse, tape saturation, ducking, filter
+// sweeps and so on) comes from raw by Zack Scholl; the code is RAWR's own, written for
+// plain JavaScript sample buffers.
 // ---------------------------------------------------------------------------
 
 function mapChannels(buf, fn) {
