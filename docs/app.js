@@ -660,7 +660,7 @@ function updateMasterInfo() {
   if (!$("mOn").checked) { $("mMeters").hidden = true; $("mInfo").textContent = "Mastering is off: you get the song as generated."; return; }
   finalSong();
   const i = masterCache.result.info;
-  $("mInfo").textContent = `Loudness ${fmtDb(i.after)} LUFS (was ${fmtDb(i.before)}), highest peak ${fmtDb(i.peakDb)} dB.`;
+  $("mInfo").textContent = `Loudness ${fmtDb(i.after)} LUFS (was ${fmtDb(i.before)}), true peak ${fmtDb(i.peakDb)} dBTP.`;
   drawMeters();
 }
 
