@@ -64,14 +64,14 @@ export function applyEq(buf, section, id) {
 export const STYLES = [
   { id: "jungle", label: "Jungle",
     eq: { drums: "punch", bass: "sub", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
-    m: { low: 30, bass: 1, mid: 0, treble: 0, mb: [0.4, 0.3, 0.3], glue: 0.3, width: 1, mono: true, clip: 0.3, target: "-9" } },
+    m: { low: 30, bass: 1, mid: 0, treble: 0, sub: { on: true, gain: 2, freq: 50, tight: 0.4 }, mb: [0.4, 0.3, 0.3], glue: 0.3, width: 1, mono: true, clip: 0.3, target: "-9" } },
   { id: "breakcore", label: "Breakcore",
     eq: { drums: "crisp", bass: "reese", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
-    m: { low: 30, bass: 0, mid: -1, treble: 2, mb: [0.3, 0.5, 0.6], glue: 0.5, width: 1.1, mono: true, clip: 0.5, target: "-9" } },
+    m: { low: 30, bass: 0, mid: -1, treble: 2, sub: { on: false, gain: 2, freq: 50, tight: 0.5 }, mb: [0.3, 0.5, 0.6], glue: 0.5, width: 1.1, mono: true, clip: 0.5, target: "-9" } },
   { id: "dnb", label: "Drum & Bass",
     eq: { drums: "crisp", bass: "sub", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
-    m: { low: 30, bass: 0.5, mid: 0, treble: 1, mb: [0.5, 0.4, 0.3], glue: 0.3, width: 1.2, mono: true, clip: 0.3, target: "-9" } },
+    m: { low: 30, bass: 0.5, mid: 0, treble: 1, sub: { on: true, gain: 2.5, freq: 55, tight: 0.5 }, mb: [0.5, 0.4, 0.3], glue: 0.3, width: 1.2, mono: true, clip: 0.3, target: "-9" } },
   { id: "twostep", label: "Two-Step",
     eq: { drums: "punch", bass: "warm", chords: "warm", melody: "soft", strings: "lush", vocals: "clear", fx: "dark" },
-    m: { low: 30, bass: 1.5, mid: 0, treble: 0, mb: [0.3, 0.25, 0.2], glue: 0.25, width: 1.1, mono: true, clip: 0.15, target: "-11" } },
+    m: { low: 30, bass: 1.5, mid: 0, treble: 0, sub: { on: true, gain: 1.5, freq: 50, tight: 0.3 }, mb: [0.3, 0.25, 0.2], glue: 0.25, width: 1.1, mono: true, clip: 0.15, target: "-11" } },
 ];

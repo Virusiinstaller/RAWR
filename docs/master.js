@@ -1,5 +1,5 @@
 // Mastering for the finished song (new in RAWR; not part of schollz's raw).
-// Chain: low cut -> tone (bass / mid / treble) -> multiband -> glue compressor -> stereo
+// Chain: low cut -> tone (bass / mid / treble / sub) -> multiband -> glue compressor -> stereo
 // width (with optional mono bass) -> loudness target -> soft clip -> true-peak limiter.
 import { loudness } from "./level.js";
 
@@ -183,13 +183,13 @@ function brickwall(chs, sr, ceil) {
   return { out, avg: grSum / n, max: grMax };
 }
 
-// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), glue (0-1), multiband ([low, mid, high], each 0-1), width (0-2),
+// opts: { lowCut (Hz, 0 = off), bass, mid, treble (dB), sub ({ on, gain dB, freq Hz, q } bell), glue (0-1), multiband ([low, mid, high], each 0-1), width (0-2),
 //         monoBass (bool), clip (0-1 soft clip), target (LUFS, null = just peak-normalise), ceiling (dB) }
 // Returns { buffer, info: { before, after (LUFS), peakDb (true peak, dBTP), meters } }; meters has how much each stage
 // turned the sound down in dB ({ avg, max }), or null for a stage that was off.
 export function master(buf, opts = {}) {
   const sr = buf.sampleRate;
-  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, glue: 0, multiband: [0, 0, 0], width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
+  const o = { lowCut: 30, bass: 0, mid: 0, treble: 0, sub: null, glue: 0, multiband: [0, 0, 0], width: 1, monoBass: false, clip: 0, target: null, ceiling: -1, ...opts };
   let chs = stereo(buf).map((c) => c.slice());
   const before = loudness({ sampleRate: sr, channels: chs });
 
@@ -198,6 +198,7 @@ export function master(buf, opts = {}) {
   if (o.bass) stages.push(biquad("lowshelf", sr, 100, o.bass));
   if (o.mid) stages.push(biquad("peak", sr, 1000, o.mid, 0.7));
   if (o.treble) stages.push(biquad("highshelf", sr, 8000, o.treble));
+  if (o.sub && o.sub.on && o.sub.gain) stages.push(biquad("peak", sr, o.sub.freq, o.sub.gain, o.sub.q)); // sub bell
   for (const st of stages) chs = chs.map((c) => run(c, st));
 
   const meters = { low: null, mid: null, high: null, glue: null, limiter: null };

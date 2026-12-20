@@ -162,3 +162,5 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 /* multiband box */
 .mbbox{margin:12px 0;padding:6px 14px 12px;border:1px solid #333;border-radius:14px;background:#161616}
 .mbbox legend{padding:0 8px;font-family:'Big Shoulders','Arial Narrow',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:#F2F2F2}
+.subbox label.check{margin:8px 0 2px}
+.subbox input[type=range]:disabled{opacity:.35}
