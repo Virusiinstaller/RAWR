@@ -3,7 +3,7 @@
 // At the end of a part (or the start of the next) a track can get something to
 // soften the change: a filter closing, a stutter build-up, a reverse swell, a
 // tape stop, a mute gap, a reverb tail that spills into the next part, a riser,
-// a build-up, a drop, or a late entry. These are new in RAWR and built from the same effects as
+// a drop, or a late entry. These are new in RAWR and built from the same effects as
 // the rest of the page.
 import * as dsp from "./dsp.js";
 
@@ -18,7 +18,6 @@ export const KINDS = [
   { key: "riser",    label: "Riser", only: ["fx"] },
   { key: "stagger",  label: "Late entry in next part" },
   // newest kinds go last, so older seeds keep picking the same kinds
-  { key: "buildup",  label: "Build-up (rising tension)", not: ["bass"] },
   { key: "drop",     label: "Drop (gap, then a heavy hit)" },
 ];
 
@@ -125,37 +124,6 @@ function riserOver(w, sample, rng) {
   return out;
 }
 
-// Build-up: the part thins out as a high-pass opens, while a noise and pitch riser
-// climbs underneath, so tension rises into the next part.
-function buildUp(w, rng) {
-  const n = len(w), sr = w.sampleRate;
-  let pk = 0;
-  for (const c of w.channels) for (let i = 0; i < n; i += 8) pk = Math.max(pk, Math.abs(c[i]));
-  const lvl = Math.max(0.15, pk);
-  const out = copy(w);
-  const noise = {
-    sampleRate: sr,
-    channels: w.channels.map(() => Float32Array.from({ length: n }, () => rng() * 2 - 1)),
-  };
-  const nz = dsp.filterSweep(noise, 400, 12000);
-  out.channels.forEach((c, ch) => {
-    const src = w.channels[ch];
-    const nzc = nz.channels[ch];
-    let px = 0, y = 0, ph = 0;
-    for (let i = 0; i < n; i++) {
-      const p = i / Math.max(1, n - 1);
-      const fc = 40 * Math.pow(60, p); // 40 Hz up to 2.4 kHz
-      const a = 1 / (1 + (2 * Math.PI * fc) / sr);
-      y = a * (y + src[i] - px); px = src[i];
-      const mix = Math.pow(p, 1.5);
-      ph += (2 * Math.PI * (200 * Math.pow(8, p))) / sr;
-      const riser = nzc[i] * 0.35 * p * p * lvl + Math.sin(ph) * 0.12 * p * p * lvl;
-      c[i] = src[i] * (1 - mix) + y * mix + riser;
-    }
-  });
-  return out;
-}
-
 // Drop, part one: the last beat of the part cuts to silence just before the hit.
 function preDrop(w, beatLen) {
   const n = len(w);
@@ -256,7 +224,6 @@ export function applyTransitions(pieces, letters, bars, samples, kinds, opts) {
     else if (kind === "tapestop") result = tapeStopOut(win);
     else if (kind === "mute") result = muteGap(win, beatLen);
     else if (kind === "riser") result = riserOver(win, samples[j], rng);
-    else if (kind === "buildup") result = buildUp(win, rng);
     else if (kind === "drop") {
       result = preDrop(win, beatLen);
       let pk = 0;
