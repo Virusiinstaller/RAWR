@@ -161,7 +161,7 @@ function buildEffects(s) {
     if (!fits(fx, s)) continue; // some effects do not suit some sounds
     const label = document.createElement("label");
     const max = (fx.cap && fx.cap[s.id]) || fx.max || 1, step = fx.step || 0.01;
-    const show = (v) => (step >= 1 ? String(v) : Number(v).toFixed(2));
+    const show = (v) => (step >= 1 ? String(v) : `${Math.round(Number(v) * 100)}%`);
     const val = s.settings[fx.key] || 0;
     label.innerHTML = `${fx.label} <output>${show(val)}</output>
       <input type="range" min="0" max="${max}" step="${step}" value="${val}">`;
