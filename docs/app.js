@@ -29,7 +29,7 @@ const SECTIONS = [
   // Vocals and FX are also not in schollz's example config.
   { id: "vocals", label: "Vocals", folder: 4, transitions: ["tail", "swell", "stutter", "stagger"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.08, probReverse: 0.02, probRereverb: 0.02, tapestop: 1, dubThrow: 1, limiter: 0.3, oneWordDelay: true, reverb: 0.15 } },
-  { id: "fx", label: "FX", folder: 5, transitions: ["riser", "swell", "drop"], structure: "ABCDEFG", gain: -2.5,
+  { id: "fx", label: "FX", folder: 5, transitions: ["riser", "swell", "drop", "buildup"], structure: "ABCDEFG", gain: -2.5,
     settings: { probStutter: 0.05, probReverse: 0.1, probPitch: 0.03, probRereverb: 0.05, reverb: 0.25 } },
 ];
 

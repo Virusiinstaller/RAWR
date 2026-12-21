@@ -261,7 +261,7 @@ export async function generateSong(cfg, samples, onProgress) {
     const tr = cfg.transitions;
     if (tr && tr.enabled && Array.isArray(track.transitions) && track.transitions.length && pieces.length > 1) {
       pieces = applyTransitions(pieces, pieceLetters, pieceBars, pieceSamples, track.transitions, {
-        tempo: o.tempo, seed: o.seed, trackIndex: ti,
+        tempo: o.tempo, seed: o.seed, trackIndex: ti, name: track.name,
         beats: tr.beats || 4, chance: tr.chance ?? 0.6, onlyChanges: tr.onlyChanges !== false,
       });
     }
