@@ -451,6 +451,68 @@ export function sidechain(buf, tempo, depth = 0.6) {
   });
 }
 
+// Kick hits in a drum track: the low band (under about 150 Hz) is followed, and each time
+// it rises through an adaptive threshold that counts as one hit. Returns times in seconds.
+export function kickTriggers(buf, minGap = 0.06) {
+  const sr = buf.sampleRate;
+  const n = buf.channels[0].length;
+  const hop = Math.max(1, Math.round(sr / 1000)); // 1 ms steps
+  const a = 1 - Math.exp(-2 * Math.PI * 150 / sr);
+  const env = new Float32Array(Math.ceil(n / hop));
+  let l1 = 0, l2 = 0, e = 0;
+  const ea = 1 - Math.exp(-1 / (0.005 * sr));
+  for (let i = 0; i < n; i++) {
+    let x = 0;
+    for (const c of buf.channels) x += c[i];
+    x /= buf.channels.length;
+    l1 += a * (x - l1); l2 += a * (l1 - l2);
+    e += ea * (Math.abs(l2) - e);
+    if (i % hop === 0) env[i / hop] = e;
+  }
+  // threshold follows the loudest low-band level of the last couple of seconds
+  const win = 2000, blocks = Math.ceil(env.length / win);
+  const bmax = new Float32Array(blocks);
+  for (let i = 0; i < env.length; i++) bmax[(i / win) | 0] = Math.max(bmax[(i / win) | 0], env[i]);
+  const gMax = bmax.reduce((m, v) => Math.max(m, v), 0);
+  const gap = Math.max(1, Math.round(minGap * 1000));
+  const out = [];
+  let armed = true, last = -gap;
+  for (let i = 1; i < env.length; i++) {
+    const b = (i / win) | 0;
+    const peakLvl = Math.max(bmax[b], b > 0 ? bmax[b - 1] : 0);
+    const thr = Math.max(0.35 * peakLvl, 0.2 * gMax, 1e-4);
+    if (armed && env[i] >= thr && env[i - 1] < thr && i - last >= gap) {
+      out.push(Math.max(0, (i - 3) * hop / sr)); // the rise starts a few ms before the crossing
+      last = i; armed = false;
+    } else if (!armed && env[i] < 0.6 * thr) armed = true;
+  }
+  return out;
+}
+
+// Duck a buffer at each trigger: a quick drop (about 3 ms) then a release that follows
+// `release` (the time constant in seconds). depth 0-1 is how far it drops.
+export function duckAt(buf, times, depth, release = 0.14) {
+  const sr = buf.sampleRate;
+  const n = buf.channels[0].length;
+  const att = Math.max(1, Math.round(0.003 * sr));
+  const span = Math.round(release * 5 * sr);
+  const curve = new Float32Array(n);
+  for (const t of times) {
+    const s0 = Math.round(t * sr);
+    for (let k = 0; k < att + span; k++) {
+      const i = s0 + k;
+      if (i >= n) break;
+      const v = k < att ? k / att : Math.exp(-(k - att) / (release * sr));
+      if (v > curve[i]) curve[i] = v;
+    }
+  }
+  return mapChannels(buf, (c) => {
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = c[i] * (1 - depth * curve[i]);
+    return out;
+  });
+}
+
 // Low-pass that opens over the first inBeats and closes over the last outBeats.
 export function filterInOut(buf, tempo, inBeats, outBeats) {
   const sr = buf.sampleRate;

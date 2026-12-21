@@ -171,7 +171,18 @@ function buildEffects(s) {
       s.settings[fx.key] = Number(range.value);
       out.textContent = show(range.value);
     });
+    label.dataset.fx = fx.key;
     box.appendChild(label);
+    if (fx.key === "sidechain") {
+      if (!s.settings.pumpRelease) s.settings.pumpRelease = "medium";
+      const rel = document.createElement("label");
+      rel.className = "eq";
+      rel.dataset.fx = "pumpRelease";
+      rel.innerHTML = `Pump release <select>${[["short", "Short (tight)"], ["medium", "Medium"], ["long", "Long (rolling)"]]
+        .map(([id, name]) => `<option value="${id}" ${s.settings.pumpRelease === id ? "selected" : ""}>${name}</option>`).join("")}</select>`;
+      rel.querySelector("select").addEventListener("change", (e) => { s.settings.pumpRelease = e.target.value; });
+      box.appendChild(rel);
+    }
   }
   for (const sw of SWITCHES) {
     if (!fits(sw, s)) continue;
@@ -743,13 +754,22 @@ for (const st of STYLES) {
       const sel = document.querySelector(`#fx-${s.id} label.eq select`);
       if (sel) sel.value = id;
     }
+    for (const s of SECTIONS) {
+      const v = st.pump && st.pump[s.id];
+      if (v === undefined) continue;
+      s.settings.sidechain = v; s.settings.pumpRelease = st.pump.release;
+      const r = document.querySelector(`#fx-${s.id} label[data-fx="sidechain"] input`);
+      if (r) { r.value = v; r.dispatchEvent(new Event("input")); }
+      const sel = document.querySelector(`#fx-${s.id} label[data-fx="pumpRelease"] select`);
+      if (sel) sel.value = st.pump.release;
+    }
     const m = st.m;
     $("mLow").value = m.low; $("mBass").value = m.bass; $("mMid").value = m.mid; $("mTreble").value = m.treble;
     { const sb = m.sub || { on: false, gain: 2, freq: 50, tight: 0.5 }; $("mSubOn").checked = sb.on; $("mSubGain").value = sb.gain; $("mSubFreq").value = sb.freq; $("mSubTight").value = sb.tight; }
     $("mGlue").value = m.glue; { const mb = m.mb || [0, 0, 0]; $("mMBLow").value = mb[0]; $("mMBMid").value = mb[1]; $("mMBHigh").value = mb[2]; } $("mWidth").value = m.width; $("mClip").value = m.clip || 0; $("mMono").checked = m.mono;
     curBuf = curBufA = null;
     $("mTarget").value = m.target; $("mOn").checked = true;
-    $("styleNote").textContent = `${st.label} applied: EQ preset on all sections and mastering set.`;
+    $("styleNote").textContent = `${st.label} applied: EQ presets, pump and mastering set.`;
     updateMasterInfo();
   });
   $("styleRow").appendChild(btn);
