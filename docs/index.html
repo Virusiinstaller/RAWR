@@ -44,6 +44,13 @@
     <label class="check auto"><input type="checkbox" id="autoLevel" checked> Auto-level samples within each section</label>
     <label class="check auto"><input type="checkbox" id="introOutro" checked> First part is an intro and last part is an outro</label>
 
+    <h3>Groove</h3>
+    <div class="buttons style-row" id="grooveRow"></div>
+    <p class="hint" id="grooveNote">One tap sets the tempo and the drum swing for a style.</p>
+    <label>Drum swing <output id="swingOut">0%</output>
+      <input type="range" id="swing" min="0" max="100" step="5" value="0">
+    </label>
+
     <h3>Transitions between parts</h3>
     <label class="check auto"><input type="checkbox" id="trOn" checked> Add transitions where one part changes to the next</label>
     <div class="grid">
@@ -213,6 +220,8 @@
       <dd>A very short sound with no tempo in its name, such as a single kick, snare or stab (under one second, and no loop length that fits), is treated as a <strong>one-shot</strong> and the file shows "one-shot" in its section. It isn't stretched over bars, which would smear it. RAWR plays it at its own length on a sixteenth-note grid instead: beat 1 always hits, and other steps are picked by the seed, busier for drums and sparser for pads and FX. The same file has the same pattern in every part it is used in. To treat a short file as a loop anyway, untick <strong>Treat short samples as one-shots</strong> in that section's Effects (it is ticked to start with), type its bars in the section, or add the tempo to the file name, like <code>bpm170</code>.</dd>
       <dt>Sidechain pump</dt>
       <dd>Makes bass, chords, strings or melody dip each time the drums hit a kick, so the kick cuts through and the track breathes. It listens to the low end of your actual drums, so it follows the real kick pattern, and stays quiet where the drums are silent. Without drums it falls back to a steady beat. The slider is how far it dips; Pump release is how fast it comes back (short is tight, long is rolling). The style buttons set both.</dd>
+      <dt>Groove and drum swing</dt>
+      <dd>The Groove buttons in Song settings set the tempo and the drum swing for a style in one tap: Jungle 165 BPM, Breakcore 180, Drum &amp; Bass 174 and Two-Step 135. Drum swing lays the drum hits that fall on off-beat sixteenths a little later, like a drummer pushing the groove back. 0% is dead straight and 100% is a full triplet feel. Only the drums swing, and the hits keep their pitch and length. You can change the tempo or the swing after tapping a button.</dd>
       <dt>Transitions between parts</dt>
       <dd>Where one part ends and the next begins, a section can add something so the change isn't sudden: a filter closing, a stutter build-up, a reverse swell, a tape stop, a mute gap, a reverb tail spilling into the next part, a riser, a drop (the last beat cuts to silence, then a sub boom and crash land on the next part), or a late entry. For a full drop, tick Drop on a few sections, for example drums and bass. <strong>How long</strong> is how much of the end of a part is used. <strong>How often</strong> is the chance that a change gets one; the seed decides which changes, and each section picks its own kind from the ones ticked in its Transitions list. Every join is also smoothed with a very short fade.</dd>
       <dt>Auto-level samples</dt>

@@ -115,3 +115,33 @@ export function sliceLoop(loop, tempo, seed) {
   });
   return { sampleRate: sr, channels: out };
 }
+
+// Swing: every hit that falls on an off-beat sixteenth is moved a little later, the way a
+// drummer lays back. amount 0-1: 1 is a full triplet feel (a third of a sixteenth later per
+// 0.33), 0 is straight. Hits move whole, so they keep their pitch and length.
+export function swingHits(buf, tempo, amount) {
+  if (!(amount > 0)) return buf;
+  const sr = buf.sampleRate, len = buf.channels[0].length;
+  const stepLen = (60 / tempo) * sr / 4;
+  const shift = Math.round((amount * stepLen) / 3);
+  const hits = findHits(buf, 96);
+  if (hits.length < 2 || shift < 2) return buf;
+  const out = buf.channels.map((c) => c.slice());
+  const fade = Math.max(2, Math.round(0.001 * sr));
+  hits.forEach((s, i) => {
+    const step = Math.round(s / stepLen);
+    if (step % 2 === 0 || Math.abs(s - step * stepLen) > 0.3 * stepLen) return;
+    const e = Math.min(i + 1 < hits.length ? hits[i + 1] : len, s + Math.round(2 * stepLen), len);
+    if (e - s < 8) return;
+    buf.channels.forEach((c, ch) => {
+      for (let k = s; k < e; k++) out[ch][k] = 0;
+    });
+    buf.channels.forEach((c, ch) => {
+      for (let k = 0; k < e - s && s + shift + k < len; k++) {
+        const g = k < fade ? k / fade : 1;
+        out[ch][s + shift + k] += c[s + k] * g;
+      }
+    });
+  });
+  return { sampleRate: sr, channels: out };
+}
