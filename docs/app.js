@@ -59,6 +59,7 @@ const EFFECTS = [
 const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.not.includes(s.id));
 const SWITCHES = [
   { key: "keepPitch",    label: "Keep pitch when fitting to the tempo" },
+  { key: "slice",        label: "Slice breaks (rearrange the hits)", only: ["drums"] },
   { key: "oneShots",     label: "Treat short samples as one-shots" },
   { key: "tapedeck",     label: "Tape saturation" },
   { key: "oneWordDelay", label: "Echo in the gaps", only: ["melody", "strings", "vocals"] },
