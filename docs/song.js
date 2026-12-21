@@ -189,6 +189,10 @@ export async function generateSong(cfg, samples, onProgress) {
   const io = cfg.introOutro !== false ? planIntroOutro(cfg.tracks, o.seed) : null;
 
   const trackBufs = [];
+  // Drum track (if any): the other sounds duck under its kicks. Tracks that duck wait for it.
+  const drumTrack = cfg.tracks.findIndex((t) => t.name === "drums" && (t.pool || []).length);
+  const drumIdx = new Set();
+  if (drumTrack >= 0) cfg.tracks.forEach((t, i) => { if (i !== drumTrack && ((t.settings || {}).sidechain || 0) > 0) drumIdx.add(i); });
   for (const [ti, track] of cfg.tracks.entries()) {
     const buildMsg = (j) => `Building ${track.name} (${ti + 1} of ${cfg.tracks.length}), part ${j} of ${String(track.structure || "A").length}…`;
     const letters = String(track.structure || "A").split("");
@@ -229,7 +233,8 @@ export async function generateSong(cfg, samples, onProgress) {
       if (asLoop) po.loopBars = o.loopBars;
       let piece = renderBeats(asLoop || sample, po, rng);
       // part effects, in the order of sampswap.go
-      if (po.sidechain > 0) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
+      // with a drum track, the pump follows its real kicks later; the beat grid is the fallback
+      if (po.sidechain > 0 && !drumIdx.has(ti)) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
       if (po.filterIn > 0 || po.filterOut > 0) piece = dsp.filterInOut(piece, po.tempo, po.filterIn, po.filterOut);
       if (po.tapedeck) piece = dsp.tapedeck(piece);
       if (muted) piece.channels.forEach((c) => c.fill(0));
@@ -271,6 +276,19 @@ export async function generateSong(cfg, samples, onProgress) {
       else buf = applyOutro(buf, outroLen, io.exit[ti], o.tempo, io.outroCut, io.outroFadeBeats);
     }
     trackBufs.push(dsp.gain(buf, Math.pow(10, (track.gain || 0) / 20)));
+  }
+
+  // Sidechain pump: duck under the drums' real kicks (silent where the drums are silent)
+  if (drumIdx.size) {
+    await tick("Pumping under the kicks…");
+    const hits = dsp.kickTriggers(trackBufs[drumTrack]);
+    const REL = { short: 0.07, medium: 0.14, long: 0.24 };
+    for (const ti of drumIdx) {
+      const st = cfg.tracks[ti].settings || {};
+      trackBufs[ti] = hits.length
+        ? dsp.duckAt(trackBufs[ti], hits, Math.min(1, st.sidechain), REL[st.pumpRelease] || REL.medium)
+        : dsp.sidechain(trackBufs[ti], o.tempo, st.sidechain);
+    }
   }
 
   await tick("Mixing…");
