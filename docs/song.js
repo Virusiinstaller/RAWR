@@ -3,6 +3,7 @@ import * as dsp from "./dsp.js";
 import { applyTransitions } from "./transitions.js";
 import { loudness, peak, levelGains } from "./level.js";
 import { applyEq } from "./eq.js";
+import { sliceLoop } from "./slicer.js";
 import { planIntroOutro, applyIntro, applyOutro } from "./introoutro.js";
 
 export const defaults = {
@@ -82,6 +83,14 @@ export function oneShotLoop(hit, o, trackName, key) {
   const fade = Math.min(Math.round(0.01 * sr), len);
   out.forEach((c) => { for (let i = 0; i < fade; i++) c[len - 1 - i] *= i / fade; });
   return { sampleRate: sr, channels: out };
+}
+
+// The loop retimed to last loopBars bars at the song tempo (the same fit renderBeats uses).
+export function fitToBars(loop, o) {
+  const beatLen = Math.round((60 / o.tempo) * loop.sampleRate);
+  const target = beatLen * Math.max(1, Math.round(o.loopBars * 4));
+  if (loop.channels[0].length === target) return loop;
+  return o.keepPitch ? stretchCached(loop, target) : dsp.resample(loop, target);
 }
 
 export function renderBeats(loop, o, rng) {
@@ -231,7 +240,11 @@ export async function generateSong(cfg, samples, onProgress) {
       const asLoop = sample.oneShot && typed == null && cfg.autoBars !== false && (track.settings || {}).oneShots !== false
         ? oneShotLoop(sample, { ...po, loopBars: o.loopBars }, track.name, sampleName) : null;
       if (asLoop) po.loopBars = o.loopBars;
-      let piece = renderBeats(asLoop || sample, po, rng);
+      // break slicing: cut the drum loop at its hits and rearrange them (the pattern is the same
+      // wherever the same file is used, and uses its own random stream, so other seeds are untouched)
+      const sliced = !asLoop && po.slice && track.name === "drums" && !sample.oneShot
+        ? sliceLoop(fitToBars(sample, po), po.tempo, o.seed * 7919 + hashStr(`${track.name}/${sampleName}`)) : null;
+      let piece = renderBeats(asLoop || sliced || sample, po, rng);
       // part effects, in the order of sampswap.go
       // with a drum track, the pump follows its real kicks later; the beat grid is the fallback
       if (po.sidechain > 0 && !drumIdx.has(ti)) piece = dsp.sidechain(piece, po.tempo, po.sidechain);
