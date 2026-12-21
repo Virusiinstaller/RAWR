@@ -3,7 +3,7 @@
 // At the end of a part (or the start of the next) a track can get something to
 // soften the change: a filter closing, a stutter build-up, a reverse swell, a
 // tape stop, a mute gap, a reverb tail that spills into the next part, a riser,
-// or a late entry. These are new in RAWR and built from the same effects as
+// a build-up, a drop, or a late entry. These are new in RAWR and built from the same effects as
 // the rest of the page.
 import * as dsp from "./dsp.js";
 
@@ -17,6 +17,9 @@ export const KINDS = [
   { key: "tail",     label: "Reverb tail into next part", not: ["drums", "bass"] },
   { key: "riser",    label: "Riser", only: ["fx"] },
   { key: "stagger",  label: "Late entry in next part" },
+  // newest kinds go last, so older seeds keep picking the same kinds
+  { key: "buildup",  label: "Build-up (rising tension)", not: ["bass"] },
+  { key: "drop",     label: "Drop (gap, then a heavy hit)" },
 ];
 
 const copy = (b) => ({ sampleRate: b.sampleRate, channels: b.channels.map((c) => c.slice()) });
@@ -122,6 +125,71 @@ function riserOver(w, sample, rng) {
   return out;
 }
 
+// Build-up: the part thins out as a high-pass opens, while a noise and pitch riser
+// climbs underneath, so tension rises into the next part.
+function buildUp(w, rng) {
+  const n = len(w), sr = w.sampleRate;
+  let pk = 0;
+  for (const c of w.channels) for (let i = 0; i < n; i += 8) pk = Math.max(pk, Math.abs(c[i]));
+  const lvl = Math.max(0.15, pk);
+  const out = copy(w);
+  const noise = {
+    sampleRate: sr,
+    channels: w.channels.map(() => Float32Array.from({ length: n }, () => rng() * 2 - 1)),
+  };
+  const nz = dsp.filterSweep(noise, 400, 12000);
+  out.channels.forEach((c, ch) => {
+    const src = w.channels[ch];
+    const nzc = nz.channels[ch];
+    let px = 0, y = 0, ph = 0;
+    for (let i = 0; i < n; i++) {
+      const p = i / Math.max(1, n - 1);
+      const fc = 40 * Math.pow(60, p); // 40 Hz up to 2.4 kHz
+      const a = 1 / (1 + (2 * Math.PI * fc) / sr);
+      y = a * (y + src[i] - px); px = src[i];
+      const mix = Math.pow(p, 1.5);
+      ph += (2 * Math.PI * (200 * Math.pow(8, p))) / sr;
+      const riser = nzc[i] * 0.35 * p * p * lvl + Math.sin(ph) * 0.12 * p * p * lvl;
+      c[i] = src[i] * (1 - mix) + y * mix + riser;
+    }
+  });
+  return out;
+}
+
+// Drop, part one: the last beat of the part cuts to silence just before the hit.
+function preDrop(w, beatLen) {
+  const n = len(w);
+  const gap = Math.min(n, beatLen);
+  const from = n - gap;
+  const fade = Math.min(Math.round(0.012 * w.sampleRate), gap);
+  const out = copy(w);
+  out.channels.forEach((c) => {
+    for (let i = from; i < n; i++) { const k = i - from; c[i] *= k < fade ? 1 - k / fade : 0; }
+  });
+  return out;
+}
+
+// Drop, part two: a sub boom that falls in pitch plus a short noise crash, laid on the
+// first beat of the next part. `lvl` scales it to the track's own level.
+function dropHit(sr, channels, lvl, rng) {
+  const n = Math.round(1.2 * sr);
+  const out = { sampleRate: sr, channels: [] };
+  for (let ch = 0; ch < channels; ch++) {
+    const c = new Float32Array(n);
+    let ph = 0, hp = 0, px = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      ph += (2 * Math.PI * (42 + 90 * Math.exp(-t / 0.08))) / sr;
+      const boom = Math.sin(ph) * Math.exp(-t / 0.4) * Math.min(1, t / 0.003);
+      const x = rng() * 2 - 1;
+      hp = 0.9 * (hp + x - px); px = x;
+      c[i] = (boom * 0.75 + hp * Math.exp(-t / 0.35) * 0.22) * lvl;
+    }
+    out.channels.push(c);
+  }
+  return out;
+}
+
 // The reverb that rings on after the window, to be mixed into the next part.
 function reverbTail(w, extraSamples) {
   const padded = dsp.concat([w, silence(extraSamples, w)], w.sampleRate, w.channels.length);
@@ -188,6 +256,14 @@ export function applyTransitions(pieces, letters, bars, samples, kinds, opts) {
     else if (kind === "tapestop") result = tapeStopOut(win);
     else if (kind === "mute") result = muteGap(win, beatLen);
     else if (kind === "riser") result = riserOver(win, samples[j], rng);
+    else if (kind === "buildup") result = buildUp(win, rng);
+    else if (kind === "drop") {
+      result = preDrop(win, beatLen);
+      let pk = 0;
+      const head = out[j + 1];
+      for (const c of head.channels) for (let i = 0; i < Math.min(c.length, 2 * beatLen); i += 8) pk = Math.max(pk, Math.abs(c[i]));
+      addInto(out[j + 1], 0, dropHit(sr, head.channels.length, Math.max(0.2, pk), rng));
+    }
 
     // a mute gap or a plain tail: let the reverb of what was cut ring into the next part
     if (kind === "tail" || (kind === "mute" && kinds.includes("tail"))) {
