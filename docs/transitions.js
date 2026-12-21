@@ -3,7 +3,7 @@
 // At the end of a part (or the start of the next) a track can get something to
 // soften the change: a filter closing, a stutter build-up, a reverse swell, a
 // tape stop, a mute gap, a reverb tail that spills into the next part, a riser,
-// a drop, or a late entry. These are new in RAWR and built from the same effects as
+// a build-up, a drop, or a late entry. These are new in RAWR and built from the same effects as
 // the rest of the page.
 import * as dsp from "./dsp.js";
 
@@ -19,6 +19,7 @@ export const KINDS = [
   { key: "stagger",  label: "Late entry in next part" },
   // newest kinds go last, so older seeds keep picking the same kinds
   { key: "drop",     label: "Drop (gap, then a heavy hit)" },
+  { key: "buildup",  label: "Build-up (2 to 8 bars, different each time)", not: ["bass"] },
 ];
 
 const copy = (b) => ({ sampleRate: b.sampleRate, channels: b.channels.map((c) => c.slice()) });
@@ -158,6 +159,87 @@ function dropHit(sr, channels, lvl, rng) {
   return out;
 }
 
+// Build-up: a longer run-in (2, 4 or 8 bars) made only from the track's own sound. The plan
+// (length, how the tension curve rises, which ingredients, how it ends) is drawn from the seed
+// and the bar it falls on, so every build-up in a song differs, and tracks that build at the
+// same bar share one plan. Ingredients: hits that get faster (stutter), a gate that chops
+// quicker, a snare roll (drums only), a high-pass that opens, and a swell in level.
+function planBuildUp(seed, bar, maxBars) {
+  const r = dsp.makeRng(seed * 31 + bar * 977 + 5);
+  // 2, 4 or 8 bars (8 only when the part is long enough): 4 is the most likely, then 8, then 2
+  const opts = [[2, 0.25], [4, 0.45], [8, 0.3]].filter(([b]) => b <= Math.max(1, maxBars));
+  const total = opts.reduce((a, [, w]) => a + w, 0) || 1;
+  let pick = r() * total, bars = 1;
+  for (const [b, w] of opts) { bars = b; if ((pick -= w) < 0) break; }
+  const curve = ["linear", "late", "steps"][Math.floor(r() * 3)];
+  const kinds = [["stutter"], ["gate"], ["stutter", "gate"], ["roll", "gate"], ["roll"]];
+  const ingredients = kinds[Math.floor(r() * kinds.length)];
+  const end = ["none", "gap", "reverse", "gap"][Math.floor(r() * 4)];
+  return { bars, curve, ingredients, end, filter: r() < 0.85, swell: r() < 0.6 };
+}
+
+function buildUp(w, plan, ctx) {
+  const { beatLen, rng, drums } = ctx;
+  const sr = w.sampleRate, n = len(w);
+  const beats = Math.max(1, Math.floor(n / beatLen));
+  const shape = (p) => (plan.curve === "late" ? p * p : plan.curve === "steps" ? Math.floor(p * 4) / 3 : p);
+  const gate = plan.ingredients.includes("gate"), stut = plan.ingredients.includes("stutter");
+  const roll = drums && plan.ingredients.includes("roll");
+  const pieces = [];
+  for (let b = 0; b < beats; b++) {
+    const t = shape(b / Math.max(1, beats - 1)); // tension 0 to 1
+    let s = dsp.slice(w, b * beatLen, (b + 1) * beatLen);
+    const rate = t < 0.3 ? 1 : t < 0.55 ? 2 : t < 0.8 ? 4 : 8;
+    if (stut && rate > 1 && rng() < 0.4 + 0.5 * t) s = dsp.declick(dsp.stutter(s, Math.min(16, rate * (rng() < 0.4 ? 2 : 1))), 48);
+    else if (roll && t > 0.35 && rng() < 0.3 + 0.6 * t) s = dsp.roll(s);
+    if (gate && rate > 1) {
+      // chop the beat into `rate` (x2 for the faster ones) slices with a growing share of silence
+      const slices = rate * (t > 0.9 ? 2 : 1);
+      const seg = Math.floor(len(s) / slices), duty = 0.75 - 0.35 * t, ramp = Math.min(Math.round(0.004 * sr), seg >> 2);
+      s.channels.forEach((c) => {
+        for (let k = 0; k < slices; k++) {
+          const from = k * seg, onEnd = from + Math.round(seg * duty);
+          for (let i = from; i < from + seg && i < c.length; i++) {
+            const into = i - from;
+            let g = i < onEnd ? 1 : 0;
+            if (into < ramp) g *= into / ramp;
+            else if (i >= onEnd - ramp && i < onEnd) g *= (onEnd - i) / ramp;
+            c[i] *= g;
+          }
+        }
+      });
+    }
+    pieces.push(s);
+  }
+  let out = dsp.concat(pieces, sr, w.channels.length);
+  // leftover samples (a window that is not a whole number of beats) keep their original sound
+  if (len(out) < n) out = dsp.concat([out, dsp.slice(w, len(out), n)], sr, w.channels.length);
+  const total = len(out);
+  out.channels.forEach((c) => {
+    let px = 0, y = 0;
+    for (let i = 0; i < total; i++) {
+      const p = shape(i / Math.max(1, total - 1));
+      let v = c[i];
+      if (plan.filter) {
+        const a = 1 / (1 + (2 * Math.PI * 40 * Math.pow(70, p)) / sr); // high-pass opens, 40 Hz to 2.8 kHz
+        y = a * (y + c[i] - px); px = c[i];
+        const mix = Math.pow(p, 1.4);
+        v = v * (1 - mix) + y * mix;
+      }
+      c[i] = v * (plan.swell ? 1 + 0.12 * p : 1);
+    }
+  });
+  const tail = Math.min(total, beatLen);
+  if (plan.end === "gap") {
+    const from = total - Math.round(tail / 2), fade = Math.round(0.008 * sr);
+    out.channels.forEach((c) => { for (let i = from; i < total; i++) c[i] *= Math.max(0, 1 - (i - from) / fade); });
+  } else if (plan.end === "reverse") {
+    const r = dsp.reverse(dsp.slice(out, total - tail, total));
+    out.channels.forEach((c, ch) => c.set(r.channels[ch], total - tail));
+  }
+  return out;
+}
+
 // The reverb that rings on after the window, to be mixed into the next part.
 function reverbTail(w, extraSamples) {
   const padded = dsp.concat([w, silence(extraSamples, w)], w.sampleRate, w.channels.length);
@@ -203,7 +285,9 @@ export function applyTransitions(pieces, letters, bars, samples, kinds, opts) {
     const rng = dsp.makeRng(opts.seed * 131 + opts.trackIndex * 7919 + bar * 104729 + 3);
     const kind = allowed[Math.floor(rng() * allowed.length)];
 
-    const outBeats = Math.min(opts.beats, Math.floor(len(out[j]) / beatLen));
+    // a build-up sets its own length (2, 4 or 8 bars, never more than half the part)
+    const plan = kind === "buildup" ? planBuildUp(opts.seed, bar, Math.floor(len(out[j]) / beatLen / 8)) : null;
+    const outBeats = plan ? Math.min(plan.bars * 4, Math.floor(len(out[j]) / beatLen)) : Math.min(opts.beats, Math.floor(len(out[j]) / beatLen));
     const inBeats = Math.min(opts.beats, Math.floor(len(out[j + 1]) / beatLen));
     const n = outBeats * beatLen;
     const start = len(out[j]) - n;
@@ -224,6 +308,7 @@ export function applyTransitions(pieces, letters, bars, samples, kinds, opts) {
     else if (kind === "tapestop") result = tapeStopOut(win);
     else if (kind === "mute") result = muteGap(win, beatLen);
     else if (kind === "riser") result = riserOver(win, samples[j], rng);
+    else if (kind === "buildup") result = buildUp(win, plan, { beatLen, rng, drums: opts.name === "drums" });
     else if (kind === "drop") {
       result = preDrop(win, beatLen);
       let pk = 0;
