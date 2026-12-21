@@ -44,9 +44,9 @@ const EFFECTS = [
   { key: "probRereverb", label: "Reverse reverb", not: ["bass"] },
   { key: "probChop",     label: "Chop (reshuffle a beat)", only: ["drums", "vocals", "melody"] },
   { key: "probRoll",     label: "Snare roll", only: ["drums"] },
-  { key: "sidechain",    label: "Sidechain pump", only: ["bass", "chords", "strings", "melody"] },
-  { key: "reverb",       label: "Reverb", not: ["drums", "bass"] },
-  { key: "limiter",      label: "Limiter (denser, louder body)", only: ["drums", "bass", "vocals"] },
+  { key: "sidechain",    amount: true, label: "Sidechain pump", only: ["bass", "chords", "strings", "melody"] },
+  { key: "reverb",       amount: true, label: "Reverb", not: ["drums", "bass"] },
+  { key: "limiter",      amount: true, label: "Limiter (denser, louder body)", only: ["drums", "bass", "vocals"] },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
   { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: ["drums"] },
   { key: "bitcrush",     label: "Bitcrush bursts per track", max: 8, step: 1, not: ["bass", "chords", "strings"] },
@@ -161,7 +161,8 @@ function buildEffects(s) {
     if (!fits(fx, s)) continue; // some effects do not suit some sounds
     const label = document.createElement("label");
     const max = (fx.cap && fx.cap[s.id]) || fx.max || 1, step = fx.step || 0.01;
-    const show = (v) => (step >= 1 ? String(v) : `${Math.round(Number(v) * 100)}%`);
+    // whole numbers for counts, 0-100 for amounts, and a percentage for chances
+    const show = (v) => (step >= 1 ? String(v) : fx.amount ? String(Math.round(Number(v) * 100)) : `${Math.round(Number(v) * 100)}%`);
     const val = s.settings[fx.key] || 0;
     label.innerHTML = `${fx.label} <output>${show(val)}</output>
       <input type="range" min="0" max="${max}" step="${step}" value="${val}">`;
@@ -1114,7 +1115,7 @@ updateLoopPlaceholders();
 $("collapseAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = false; }));
 $("expandAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = true; }));
 
-$("trChance").addEventListener("input", () => { $("trChanceOut").textContent = Number($("trChance").value).toFixed(2); });
+$("trChance").addEventListener("input", () => { $("trChanceOut").textContent = `${Math.round(Number($("trChance").value) * 100)}%`; });
 
 $("songname").value = randomSongName();
 $("randomName").addEventListener("click", () => { $("songname").value = randomSongName(); });
