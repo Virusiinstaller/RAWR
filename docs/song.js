@@ -3,7 +3,7 @@ import * as dsp from "./dsp.js";
 import { applyTransitions } from "./transitions.js";
 import { loudness, peak, levelGains } from "./level.js";
 import { applyEq } from "./eq.js";
-import { sliceLoop } from "./slicer.js";
+import { sliceLoop, swingHits } from "./slicer.js";
 import { planIntroOutro, applyIntro, applyOutro } from "./introoutro.js";
 
 export const defaults = {
@@ -34,6 +34,7 @@ export const defaults = {
   dubThrow: 0,       // how many dub delay throws per track
   limiter: 0,        // 0-1, how hard the track is limited
   filterSweep: true, // low-pass opens up across the song
+  swing: 0,          // 0-1, how far off-beat drum hits lay back (1 = triplet feel)
 };
 
 // The same sample is often fitted to the same length for several parts, so remember the result.
@@ -245,6 +246,7 @@ export async function generateSong(cfg, samples, onProgress) {
       const sliced = !asLoop && po.slice && track.name === "drums" && !sample.oneShot
         ? sliceLoop(fitToBars(sample, po), po.tempo, o.seed * 7919 + hashStr(`${track.name}/${sampleName}`)) : null;
       let piece = renderBeats(asLoop || sliced || sample, po, rng);
+      if (po.swing > 0 && track.name === "drums") piece = swingHits(piece, po.tempo, po.swing);
       // part effects, in the order of sampswap.go
       // with a drum track, the pump follows its real kicks later; the beat grid is the fallback
       if (po.sidechain > 0 && !drumIdx.has(ti)) piece = dsp.sidechain(piece, po.tempo, po.sidechain);

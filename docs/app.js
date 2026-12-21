@@ -530,6 +530,7 @@ function buildConfig() {
       chance: Number($("trChance").value),
       onlyChanges: $("trOnly").checked,
     },
+    swing: Number($("swing").value) / 100,
     seed: Number($("seed").value),
     tracks,
   };
@@ -1115,6 +1116,25 @@ updateLoopPlaceholders();
 
 $("collapseAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = false; }));
 $("expandAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = true; }));
+
+// ---- grooves: a tempo and a drum swing to suit each style ----
+const GROOVES = [
+  { label: "Jungle", tempo: 165, swing: 30 },
+  { label: "Breakcore", tempo: 180, swing: 0 },
+  { label: "Drum & Bass", tempo: 174, swing: 15 },
+  { label: "Two-Step", tempo: 135, swing: 40 },
+];
+$("swing").addEventListener("input", () => { $("swingOut").textContent = `${$("swing").value}%`; });
+for (const g of GROOVES) {
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "ghost"; btn.textContent = g.label;
+  btn.addEventListener("click", () => {
+    $("tempo").value = g.tempo; $("tempo").dispatchEvent(new Event("input"));
+    $("swing").value = g.swing; $("swing").dispatchEvent(new Event("input"));
+    $("grooveNote").textContent = `${g.label} groove: ${g.tempo} BPM, swing ${g.swing}%. Change either one to fine-tune it.`;
+  });
+  $("grooveRow").appendChild(btn);
+}
 
 $("trChance").addEventListener("input", () => { $("trChanceOut").textContent = `${Math.round(Number($("trChance").value) * 100)}%`; });
 
