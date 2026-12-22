@@ -259,7 +259,7 @@ function renderPartLengths() {
     const label = document.createElement("label");
     const cur = partFeel[i] || "normal";
     label.innerHTML = `<span>${i + 1}·${letters[i] || ""}</span>
-      <select aria-label="Part ${i + 1} (${letters[i] || ""}) feel: 1× normal, ½× half-time, 2× double-time" title="1× normal, ½× half-time, 2× double-time">${[["normal", "1×"], ["half", "½×"], ["double", "2×"]]
+      <select aria-label="Part ${i + 1} (${letters[i] || ""}) timing: 1× normal, ½× half-time, 2× double-time" title="1× normal, ½× half-time, 2× double-time">${[["normal", "1×"], ["half", "½×"], ["double", "2×"]]
         .map(([v, n]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${n}</option>`).join("")}</select>`;
     label.querySelector("select").addEventListener("change", (e) => { partFeel[i] = e.target.value; });
     fbox.appendChild(label);
