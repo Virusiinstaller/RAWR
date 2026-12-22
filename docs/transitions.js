@@ -278,15 +278,19 @@ export function applyTransitions(pieces, letters, bars, samples, kinds, opts) {
   for (let j = 0; j < pieces.length - 1; j++) {
     bar += bars[j];
     if (opts.onlyChanges && letters[j] === letters[j + 1]) continue;
+    // a locked part keeps the seed it was built under, so its join is rolled with that seed
+    // (the join belongs to the locked part on either side, since it also changes the start of the next part)
+    const lk = opts.locked || [];
+    const seed = opts.seeds && lk[j] ? opts.seeds[j] : opts.seeds && lk[j + 1] ? opts.seeds[j + 1] : opts.seed;
     // one shared coin toss for this change
-    if (dsp.makeRng(opts.seed * 7919 + bar * 104729 + 17)() >= opts.chance) continue;
+    if (dsp.makeRng(seed * 7919 + bar * 104729 + 17)() >= opts.chance) continue;
     const allowed = KINDS.map((k) => k.key).filter((k) => kinds.includes(k));
     if (!allowed.length) continue;
-    const rng = dsp.makeRng(opts.seed * 131 + opts.trackIndex * 7919 + bar * 104729 + 3);
+    const rng = dsp.makeRng(seed * 131 + opts.trackIndex * 7919 + bar * 104729 + 3);
     const kind = allowed[Math.floor(rng() * allowed.length)];
 
     // a build-up sets its own length (2, 4 or 8 bars, never more than half the part)
-    const plan = kind === "buildup" ? planBuildUp(opts.seed, bar, Math.floor(len(out[j]) / beatLen / 8)) : null;
+    const plan = kind === "buildup" ? planBuildUp(seed, bar, Math.floor(len(out[j]) / beatLen / 8)) : null;
     const outBeats = plan ? Math.min(plan.bars * 4, Math.floor(len(out[j]) / beatLen)) : Math.min(opts.beats, Math.floor(len(out[j]) / beatLen));
     const inBeats = Math.min(opts.beats, Math.floor(len(out[j + 1]) / beatLen));
     const n = outBeats * beatLen;

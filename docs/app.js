@@ -459,6 +459,7 @@ function refresh(s) {
       files[s.id] = files[s.id].filter((n) => n !== name);
       samples.delete(`${s.id}/${name}`);
       delete assign[s.id]; if (lastPlan) delete lastPlan[s.id];
+      delete lk.rows[s.id]; for (const k of Object.keys(lk.cells)) if (k.startsWith(s.id + ":")) delete lk.cells[k]; for (const c of Object.values(lk.cols)) delete c[s.id];
       renderSampleTable();
       refresh(s);
     });
@@ -525,6 +526,17 @@ function buildConfig() {
     inOutro: s.inOutro !== false,
     assign: assign[s.id] && assign[s.id].length === (structureOf(s) || "A").length ? assign[s.id].slice() : undefined,
   }));
+  for (const t of tracks) {
+    const s = SECTIONS.find((x) => x.id === t.name);
+    const n = String(t.structure).length;
+    const lock = lockFor(s, n);
+    if (!lock) continue;
+    t.lock = lock;
+    // a locked part keeps its sample; the others are left free (undefined) to be re-rolled
+    const arr = t.assign ? t.assign.slice() : Array.from({ length: n }, () => undefined);
+    lock.parts.forEach((r, j) => { if (r) arr[j] = r.sample; });
+    t.assign = arr;
+  }
   return {
     tempo: Number($("tempo").value),
     bars: partLengths.length ? sumBars() : Number($("bars").value),
@@ -545,6 +557,68 @@ function buildConfig() {
     tracks,
   };
 }
+
+// ---- locks: keep part of a song while the rest is re-rolled ----
+// A lock keeps a cell's sample and the random numbers it was built with, so it sounds the same again
+// under a new seed. Locks can sit on a cell, on a whole row (one sound) or a whole column (one part).
+const lk = { cells: {}, rows: {}, cols: {} };
+let lockInfo = null; // what the last Generate recorded for each part: { source: { parts: [{ seed, rng, sample }], end } }
+const cellRecord = (s, j) => {
+  const r = lockInfo && lockInfo[s.id] && lockInfo[s.id].parts[j];
+  return r ? { seed: r.seed, rng: r.rng, sample: lastPlan && lastPlan[s.id] ? lastPlan[s.id][j] : r.sample } : null;
+};
+function lockButton(on, what, kind, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "lockbtn" + (on ? " on" : "");
+  b.textContent = on ? "🔒" : "🔓";
+  b.setAttribute("aria-pressed", String(on));
+  b.setAttribute("aria-label", `${on ? "Unlock" : "Lock"} ${what} (${kind})`);
+  b.title = on ? `Locked: ${what} keeps its sound when you re-roll. Press to unlock.` : `Lock ${what}: keep it when you re-roll.`;
+  b.addEventListener("click", fn);
+  return b;
+}
+function lockOf(s, j) {
+  const c = lk.cells[`${s.id}:${j}`];
+  if (c) return { rec: c, by: "cell" };
+  const r = lk.rows[s.id];
+  if (r && r.parts[j]) return { rec: r.parts[j], by: "row" };
+  const k = lk.cols[j];
+  if (k && k[s.id]) return { rec: k[s.id], by: "column" };
+  return null;
+}
+function toggleCellLock(s, j) {
+  const key = `${s.id}:${j}`;
+  if (lk.cells[key]) delete lk.cells[key];
+  else { const r = cellRecord(s, j); if (r) lk.cells[key] = r; }
+  renderSampleTable();
+}
+function toggleRowLock(s) {
+  if (lk.rows[s.id]) { delete lk.rows[s.id]; renderSampleTable(); return; }
+  const n = lastPlan[s.id].length;
+  const parts = Array.from({ length: n }, (_, j) => cellRecord(s, j));
+  lk.rows[s.id] = { parts, end: lockInfo && lockInfo[s.id] ? lockInfo[s.id].end : null };
+  renderSampleTable();
+}
+function toggleColLock(j) {
+  if (lk.cols[j]) { delete lk.cols[j]; renderSampleTable(); return; }
+  const rec = {};
+  for (const s of tableRows()) { if (j < lastPlan[s.id].length) { const r = cellRecord(s, j); if (r) rec[s.id] = r; } }
+  lk.cols[j] = rec;
+  renderSampleTable();
+}
+const anyLocks = () => Object.keys(lk.cells).length + Object.keys(lk.rows).length + Object.keys(lk.cols).length > 0;
+// The locks a track passes to the song builder, and the sample each locked part must keep.
+function lockFor(s, n) {
+  if (!lockInfo) return null;
+  // a lock only fits while the section has the same number of parts as when it was made
+  if (lk.rows[s.id] && lk.rows[s.id].parts.length !== n) delete lk.rows[s.id];
+  const parts = Array.from({ length: n }, (_, j) => (lockOf(s, j) || {}).rec || null);
+  if (!parts.some(Boolean)) return null;
+  const row = lk.rows[s.id];
+  return { parts, end: row && parts.every(Boolean) ? row.end : null };
+}
+function clearLocks() { lk.cells = {}; lk.rows = {}; lk.cols = {}; }
 
 // ---- sample table: which sample each source plays in each part, shown once a song has been generated ----
 let lastPlan = null;   // { source: [sample or null per part] } from the last Generate
@@ -575,18 +649,24 @@ function renderSampleTable() {
   for (let j = 0; j < cols; j++) {
     const th = document.createElement("th");
     const l = letters[j] || String(j + 1);
-    th.textContent = `${j + 1}${letters[j] ? " " + l : ""}${bars[j] ? " · " + bars[j] + " bars" : ""}`;
+    th.textContent = `${j + 1}${letters[j] ? " " + l : ""}${bars[j] ? " · " + bars[j] + " bars" : ""} `;
+    th.appendChild(lockButton(!!lk.cols[j], `part ${j + 1}`, "column", () => toggleColLock(j)));
     th.style.borderBottom = `3px solid ${PART_COLORS[(l.charCodeAt(0) - 65) % 7]}`;
     head.appendChild(th);
   }
   for (const s of rows) {
     const plan = lastPlan[s.id];
     const tr = tbl.insertRow();
-    const th = document.createElement("th"); th.textContent = s.label; tr.appendChild(th);
+    const th = document.createElement("th"); th.textContent = s.label + " ";
+    if (lk.rows[s.id] && lk.rows[s.id].parts.length !== plan.length) delete lk.rows[s.id];
+    th.appendChild(lockButton(!!lk.rows[s.id], s.label, "row", () => toggleRowLock(s)));
+    tr.appendChild(th);
     for (let j = 0; j < cols; j++) {
       const td = tr.insertCell();
       if (j >= plan.length) { td.className = "none"; td.textContent = "–"; continue; }
       const name = plan[j];
+      const L = lockOf(s, j);
+      if (L) td.classList.add("locked");
       if (name) {
         const n = document.createElement("div"); n.className = "nm"; n.textContent = shortName(name); n.title = shortName(name);
         const acts = document.createElement("div"); acts.className = "acts";
@@ -596,9 +676,12 @@ function renderSampleTable() {
           b.addEventListener("click", fn); acts.appendChild(b);
         };
         acts.appendChild(auditionButton(name, shortName(name)));
-        mk(`Move ${shortName(name)} to the previous part`, "‹", () => setCell(s, j, null, j - 1), j === 0);
-        mk(`Move ${shortName(name)} to the next part`, "›", () => setCell(s, j, null, j + 1), j === plan.length - 1);
-        mk(`Remove ${shortName(name)} from this part`, "×", () => setCell(s, j, null));
+        const lb = lockButton(!!L, shortName(name), "cell", () => toggleCellLock(s, j));
+        if (L && L.by !== "cell") { lb.disabled = true; lb.title = `Locked by its ${L.by}. Unlock the ${L.by} to change it.`; }
+        acts.appendChild(lb);
+        mk(`Move ${shortName(name)} to the previous part`, "‹", () => setCell(s, j, null, j - 1), j === 0 || !!L || !!lockOf(s, j - 1));
+        mk(`Move ${shortName(name)} to the next part`, "›", () => setCell(s, j, null, j + 1), j === plan.length - 1 || !!L || !!lockOf(s, j + 1));
+        mk(`Remove ${shortName(name)} from this part`, "×", () => setCell(s, j, null), !!L);
         td.append(n, acts);
       } else {
         td.className = "empty";
@@ -606,17 +689,20 @@ function renderSampleTable() {
         sel.setAttribute("aria-label", `Add a ${s.label} sample to part ${j + 1}`);
         const first = document.createElement("option"); first.value = ""; first.textContent = "+ add"; sel.appendChild(first);
         for (const f of files[s.id]) { const o = document.createElement("option"); o.value = `${s.id}/${f}`; o.textContent = f; sel.appendChild(o); }
+        sel.disabled = !!L;
         sel.addEventListener("change", () => { if (sel.value) setCell(s, j, sel.value); });
         td.appendChild(sel);
       }
     }
   }
   $("sampleTableScroll").replaceChildren(tbl);
+  $("sampleUnlock").hidden = !anyLocks();
   syncAud();
 }
+$("sampleUnlock").addEventListener("click", () => { clearLocks(); renderSampleTable(); status("All locks removed."); });
 $("sampleReset").addEventListener("click", () => {
   for (const k of Object.keys(assign)) delete assign[k];
-  lastPlan = planSamples(buildConfig());
+  { const cfg = buildConfig(); lastPlan = planSamples(cfg); for (const t of cfg.tracks) if (t.assign) t.assign.forEach((v, j) => { if (v !== undefined) lastPlan[t.name][j] = v; }); }
   renderSampleTable();
   status("Sample table reset to the random picks. Press Generate to use it.");
 });
@@ -877,8 +963,10 @@ $("generate").addEventListener("click", () => {
       const t0 = performance.now();
       const cfg = buildConfig();
       lastPlan = planSamples(cfg);
-      for (const t of cfg.tracks) if (t.assign) lastPlan[t.name] = t.assign.slice();
+      for (const t of cfg.tracks) if (t.assign) t.assign.forEach((v, j) => { if (v !== undefined) lastPlan[t.name][j] = v; });
+      lockInfo = null;
       song = await generateSong(cfg, samples, (msg, frac) => { status(msg); if (frac !== undefined) setProgress(frac); });
+      lockInfo = song.lockInfo || null;
       songParts = {
         bars: partLengths.length ? partLengths.slice() : [cfg.bars],
         letters: partLengths.length ? clean($("master-structure").value).split("") : ["A"],

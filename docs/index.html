@@ -95,9 +95,10 @@
 
     <div id="sampleTable" hidden>
       <h3>Samples per part</h3>
-      <p class="count">The sample each sound plays in each part of the last song. Use ‹ › to move one to a neighbouring part, × to remove it, or pick one from your loaded samples to fill an empty part. Generate uses this table.</p>
+      <p class="count">The sample each sound plays in each part of the last song. Use ‹ › to move one to a neighbouring part, × to remove it, or pick one from your loaded samples to fill an empty part. Generate uses this table. The padlocks keep a cell, a row (one sound) or a column (one part) the same when you re-roll.</p>
       <div class="tablescroll" id="sampleTableScroll"></div>
       <button class="ghost" id="sampleReset">Reset</button>
+      <button class="ghost" id="sampleUnlock" hidden>Unlock all</button>
     </div>
   </details>
 
@@ -226,6 +227,8 @@
       <dd>A very short sound with no tempo in its name, such as a single kick, snare or stab (under one second, and no loop length that fits), is treated as a <strong>one-shot</strong> and the file shows "one-shot" in its section. It isn't stretched over bars, which would smear it. RAWR plays it at its own length on a sixteenth-note grid instead: beat 1 always hits, and other steps are picked by the seed, busier for drums and sparser for pads and FX. The same file has the same pattern in every part it is used in. To treat a short file as a loop anyway, untick <strong>Treat short samples as one-shots</strong> in that section's Effects (it is ticked to start with), type its bars in the section, or add the tempo to the file name, like <code>bpm170</code>.</dd>
       <dt>Sidechain pump</dt>
       <dd>Makes bass, chords, strings or melody dip each time the drums hit a kick, so the kick cuts through and the track breathes. It listens to the low end of your actual drums, so it follows the real kick pattern, and stays quiet where the drums are silent. Without drums it falls back to a steady beat. The slider is how far it dips; Pump release is how fast it comes back (short is tight, long is rolling). The style buttons set both.</dd>
+      <dt>Locks (Samples per part table)</dt>
+      <dd>After a song is generated, the Samples per part table has padlocks. Lock a single cell (one sound in one part), a whole row (one sound in every part) or a whole column (every sound in one part), then press New seed or Generate: locked cells keep their sample and sound just as they did, while everything else is re-rolled. A locked cell also keeps the transition that ends its part. A locked row is frozen completely, including effects spread across the whole track such as tape stops. A locked cell on its own is not: those whole-track effects can still change around it. Locked cells can't be moved or removed until you unlock them (Unlock all clears every lock). Changing the tempo, structure, part lengths or that sound's own settings changes a locked part too, because it is rebuilt from the same random numbers, not saved as audio. The intro and outro choices and the key follow the seed and are not locked.</dd>
       <dt>Sample audition</dt>
       <dd>Every sample has a small play button (▶), both beside its name in its section and in each cell of the Samples per part table, so you can hear a file before you use it. It plays the file on its own, as recorded: no tempo fitting, effects or mastering. Press it again (it turns into ■) to stop. Only one sample plays at a time, and starting the song stops the sample, and the other way round.</dd>
       <dt>Key matching</dt>
