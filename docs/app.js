@@ -331,7 +331,7 @@ function tickPlayhead() {
 
 // Random lengths: every part is 4, 8, 16 or 32 bars, picked many times over and the set that adds up
 // closest to the current total is kept (the song length follows if it cannot match exactly).
-const LENGTH_CHOICES = [[4, 3], [8, 5], [16, 4], [32, 1]];
+const LENGTH_CHOICES = [[4, 3], [8, 5], [16, 5], [32, 1]];
 function randomLengths(n, total) {
   const weightSum = LENGTH_CHOICES.reduce((a, [, w]) => a + w, 0);
   const pick = () => {
