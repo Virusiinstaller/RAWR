@@ -329,8 +329,9 @@ function tickPlayhead() {
   rafId = requestAnimationFrame(tickPlayhead);
 }
 
-// Random lengths: mostly 4, 8 and 16 bars, scaled to about the current total.
-const LENGTH_CHOICES = [[4, 3], [8, 6], [12, 1], [16, 4], [24, 1], [32, 1]];
+// Random lengths: every part is 4, 8, 16 or 32 bars, picked many times over and the set that adds up
+// closest to the current total is kept (the song length follows if it cannot match exactly).
+const LENGTH_CHOICES = [[4, 3], [8, 5], [16, 4], [32, 1]];
 function randomLengths(n, total) {
   const weightSum = LENGTH_CHOICES.reduce((a, [, w]) => a + w, 0);
   const pick = () => {
@@ -338,19 +339,13 @@ function randomLengths(n, total) {
     for (const [len, w] of LENGTH_CHOICES) { if ((r -= w) < 0) return len; }
     return 8;
   };
-  let lens = Array.from({ length: n }, pick);
-  // scale to roughly the wanted total, in steps of 2 bars (at least 2)
-  const target = Math.max(2 * n, Math.round(total / 2) * 2);
-  const scale = target / lens.reduce((a, b) => a + b, 0);
-  lens = lens.map((v) => Math.max(2, Math.round((v * scale) / 2) * 2));
-  // nudge random parts until the total is exact
-  let diff = target - lens.reduce((a, b) => a + b, 0);
-  for (let guard = 0; diff !== 0 && guard < 1000; guard++) {
-    const i = Math.floor(Math.random() * n);
-    const step = diff > 0 ? 2 : -2;
-    if (lens[i] + step >= 2 && lens[i] + step <= MAX_PART) { lens[i] += step; diff -= step; }
+  let best = null, bestDiff = Infinity;
+  for (let k = 0; k < 400 && bestDiff > 0; k++) {
+    const lens = Array.from({ length: n }, pick);
+    const diff = Math.abs(lens.reduce((a, b) => a + b, 0) - total);
+    if (diff < bestDiff) { best = lens; bestDiff = diff; }
   }
-  return lens;
+  return best;
 }
 
 $("bars").addEventListener("input", () => {
