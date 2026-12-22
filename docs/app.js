@@ -1,6 +1,6 @@
 import { loudness, peak, levelGains } from "./level.js";
 import { generateSong, planSamples } from "./song.js";
-import { encodeWav } from "./dsp.js";
+import { encodeWav, makeRng } from "./dsp.js";
 import { makeZip } from "./zip.js";
 import { randomSongName, slug } from "./names.js";
 import { detectBars, isOneShot } from "./detect.js";
@@ -244,6 +244,7 @@ function renderPartLengths() {
       const v = Math.round(Number(e.target.value));
       if (!(v >= MIN_PART)) return; // wait for a real number
       partLengths[i] = Math.min(MAX_PART, v);
+      surpriseTotal = null;
       $("bars").value = sumBars();
       updateLength();
       renderTimeline();
@@ -332,10 +333,10 @@ function tickPlayhead() {
 // Random lengths: every part is 4, 8, 16 or 32 bars, picked many times over and the set that adds up
 // closest to the current total is kept (the song length follows if it cannot match exactly).
 const LENGTH_CHOICES = [[4, 3], [8, 5], [16, 5], [32, 1]];
-function randomLengths(n, total) {
+function randomLengths(n, total, rng = Math.random) {
   const weightSum = LENGTH_CHOICES.reduce((a, [, w]) => a + w, 0);
   const pick = () => {
-    let r = Math.random() * weightSum;
+    let r = rng() * weightSum;
     for (const [len, w] of LENGTH_CHOICES) { if ((r -= w) < 0) return len; }
     return 8;
   };
@@ -348,13 +349,16 @@ function randomLengths(n, total) {
   return best;
 }
 
+let surpriseTotal = null; // the song length "Surprise me" aims for; reset whenever you change a length yourself
 $("bars").addEventListener("input", () => {
+  surpriseTotal = null;
   const total = Math.round(Number($("bars").value));
   if (!(total >= 1) || !partLengths.length) return;
   partLengths = evenSplit(total, partLengths.length);
   renderPartLengths();
 });
 $("evenLengths").addEventListener("click", () => {
+  surpriseTotal = null;
   if (!partLengths.length) return;
   partLengths = evenSplit(Math.max(partLengths.length, sumBars()), partLengths.length);
   $("bars").value = sumBars();
@@ -362,6 +366,7 @@ $("evenLengths").addEventListener("click", () => {
   renderPartLengths();
 });
 $("randomLengths").addEventListener("click", () => {
+  surpriseTotal = null;
   if (!partLengths.length) return;
   partLengths = randomLengths(partLengths.length, sumBars());
   $("bars").value = sumBars();
@@ -977,6 +982,23 @@ function endProgress(ok) {
   progressHide = setTimeout(() => { $("progress").hidden = true; }, ok ? 1500 : 0);
 }
 
+// "Surprise me": the seed picks the structure and the part lengths (4, 8, 16 or 32 bars each, adding up to
+// the song length), the same way every time for the same seed. It runs when Generate is pressed.
+function applySurprise(seed) {
+  if (surpriseTotal == null) surpriseTotal = sumBars() || Math.round(Number($("bars").value)) || 56;
+  // keep drawing from the seed until the structure has at least three different parts
+  const sr = makeRng(seed * 8191 + 5);
+  let st = randomStructure(sr);
+  for (let k = 0; k < 20 && new Set(st).size < 3; k++) st = randomStructure(sr);
+  $("master-structure").value = st;
+  refreshAll();
+  const n = clean($("master-structure").value).length;
+  partLengths = randomLengths(n, surpriseTotal, makeRng(seed * 6007 + 3));
+  $("bars").value = sumBars();
+  updateLength();
+  renderPartLengths();
+}
+
 $("generate").addEventListener("click", () => {
   if ($("generate").dataset.busy) return; // already building a song
   $("generate").dataset.busy = "1";
@@ -988,6 +1010,7 @@ $("generate").addEventListener("click", () => {
     let ok = false;
     try {
       const t0 = performance.now();
+      if ($("feelRandom").checked) applySurprise(Number($("seed").value));
       const cfg = buildConfig();
       lastPlan = planSamples(cfg);
       for (const t of cfg.tracks) if (t.assign) t.assign.forEach((v, j) => { if (v !== undefined) lastPlan[t.name][j] = v; });
@@ -1006,7 +1029,7 @@ $("generate").addEventListener("click", () => {
         else {
           const names = { half: "½× (half-time)", double: "2× (double-time)" };
           const ch = (fi || []).map((f, j) => (f !== "normal" && !partFeel[j] ? `part ${j + 1} ${names[f]}` : null)).filter(Boolean);
-          fn.textContent = ch.length ? `Surprise timing for seed ${cfg.seed}: ${ch.join(", ")}. A new seed picks different parts.` : "Surprise timing: nothing free to change.";
+          fn.textContent = ch.length ? `Surprise for seed ${cfg.seed}: structure ${clean($("master-structure").value)}, parts of ${partLengths.join(", ")} bars, timing ${ch.length ? ch.join(", ") : "all normal"}. A new seed picks something different.` : "Surprise: nothing free to change.";
         }
       }
       { // which key was used and how far each section moved
