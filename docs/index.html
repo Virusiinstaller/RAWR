@@ -93,6 +93,11 @@
       <button class="ghost" id="randomLengths">Randomise lengths</button>
     </div>
 
+    <h3>Feel of each part</h3>
+    <p class="count">1× is normal, ½× is half-time (drum and bass hits spread to twice the spacing) and 2× is double-time (half the spacing). The tempo never changes.</p>
+    <div class="partlens" id="partfeel"></div>
+    <label class="check auto"><input type="checkbox" id="feelRandom"> Surprise me: let the seed choose a few parts</label>
+
     <div id="sampleTable" hidden>
       <h3>Samples per part</h3>
       <p class="count">The sample each sound plays in each part of the last song. Use ‹ › to move one to a neighbouring part, × to remove it, or pick one from your loaded samples to fill an empty part. Generate uses this table. The padlocks keep a cell, a row (one sound) or a column (one part) the same when you re-roll.</p>
@@ -231,6 +236,8 @@
       <dd>Warm overdrive for Drums and Bass (0 is off, 100 is heavy). It rounds off the peaks and adds harmonics, so breaks sound thicker and bass cuts through small speakers. The loudness is kept the same, so it changes the tone rather than the volume. It runs just before the EQ and the limiter.</dd>
       <dt>Sidechain pump</dt>
       <dd>Makes bass, chords, strings or melody dip each time the drums hit a kick, so the kick cuts through and the track breathes. It listens to the low end of your actual drums, so it follows the real kick pattern, and stays quiet where the drums are silent. Without drums it falls back to a steady beat. The slider is how far it dips; Pump release is how fast it comes back (short is tight, long is rolling). The style buttons set both.</dd>
+      <dt>Feel of each part (half-time and double-time)</dt>
+      <dd>In Master structure, each part can be 1× (normal), ½× (half-time) or 2× (double-time). The song tempo never changes, so everything stays in time. In half-time, the hits of the drums and bass are spread to twice the spacing, so the snare falls on beat 3 and the part feels half as fast. In double-time they sit at half the spacing and it feels twice as fast. Each hit keeps its pitch and its own length. A loop with no clear hits (a held bass note, say) is time-stretched instead. Drums and bass have a tick box, <em>Follow the part feel</em>, to opt out. <em>Surprise me</em> lets the seed choose a few parts for half-time or double-time, except for parts you set yourself. Chords, melody, strings, vocals and FX are not changed.</dd>
       <dt>Locks (Samples per part table)</dt>
       <dd>After a song is generated, the Samples per part table has padlocks. Lock a single cell (one sound in one part), a whole row (one sound in every part) or a whole column (every sound in one part), then press New seed or Generate: locked cells keep their sample and sound just as they did, while everything else is re-rolled. A locked cell also keeps the transition that ends its part. A locked row is frozen completely, including effects spread across the whole track such as tape stops. A locked cell on its own is not: those whole-track effects can still change around it. Locked cells can't be moved or removed until you unlock them (Unlock all clears every lock). The Locks button under the table shows or hides the padlocks; hiding them does not remove any lock. Changing the tempo, structure, part lengths or that sound's own settings changes a locked part too, because it is rebuilt from the same random numbers, not saved as audio. The intro and outro choices and the key follow the seed and are not locked.</dd>
       <dt>Sample audition</dt>

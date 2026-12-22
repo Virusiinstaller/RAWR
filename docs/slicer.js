@@ -145,3 +145,35 @@ export function swingHits(buf, tempo, amount) {
   });
   return { sampleRate: sr, channels: out };
 }
+
+// Half-time and double-time: the loop's hits are moved to twice the spacing (half-time, factor 2) or
+// half the spacing (double-time, factor 0.5). Each hit keeps its pitch and its own length, so a
+// half-time break has the same kick and snare with more air between them. The result is
+// factor times as long as the loop. A loop with too few clear hits is time-stretched instead.
+export function retimeLoop(loop, tempo, factor) {
+  const sr = loop.sampleRate, len = loop.channels[0].length;
+  const newLen = Math.max(2, Math.round(len * factor));
+  const stepLen = (60 / tempo) * sr / 4;
+  const pre = Math.round(0.002 * sr);
+  const hits = findHits(loop).map((h) => Math.max(0, h - pre));
+  if (!hits.length || hits[0] > stepLen * 0.5) hits.unshift(0);
+  if (hits.length < 4) return dsp.stretch(loop, newLen);
+  const out = loop.channels.map(() => new Float32Array(newLen));
+  const fadeLen = Math.round(0.003 * sr);
+  hits.forEach((start, i) => {
+    const end = i + 1 < hits.length ? hits[i + 1] : len;
+    const at = Math.round(start * factor);
+    const nextAt = i + 1 < hits.length ? Math.round(hits[i + 1] * factor) : newLen;
+    const n = Math.max(0, Math.min(end - start, nextAt - at, newLen - at));
+    if (n < 2) return;
+    const fade = Math.min(fadeLen, n >> 1);
+    loop.channels.forEach((c, ch) => {
+      for (let k = 0; k < n; k++) {
+        let g = 1;
+        if (k < fade) g = k / fade; else if (n - 1 - k < fade) g = (n - 1 - k) / fade;
+        out[ch][at + k] += c[start + k] * g;
+      }
+    });
+  });
+  return { sampleRate: sr, channels: out };
+}
