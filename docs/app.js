@@ -17,10 +17,10 @@ import { describe, randomStructure } from "./structures.js";
 // odds are the example's own values for each track.
 const SECTIONS = [
   { id: "drums",  label: "Drums",   folder: 0, transitions: ["stutter", "mute"], structure: "ABCDEFG", gain: 0,
-    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapestop: 1, dubThrow: 1, limiter: 0.3, tapedeck: true } },
+    settings: { probStutter: 0.15, probReverse: 0.05, probPitch: 0.02, probJump: 0.1, probRereverb: 0.02, probChop: 0.12, probRoll: 0.04, tapestop: 1, dubThrow: 1, limiter: 0.3, saturation: 0, tapedeck: true } },
   // Bass is not in schollz's example config: an extra RAWR section.
   { id: "bass",   label: "Bass",    folder: 6, transitions: ["mute", "filter"], structure: "ABCDEFG", gain: -1.5,
-    settings: { probStutter: 0.05, sidechain: 0.4, limiter: 0.3, tapedeck: true } },
+    settings: { probStutter: 0.05, sidechain: 0.4, limiter: 0.3, saturation: 0, tapedeck: true } },
   { id: "chords", label: "Chords",  folder: 1, transitions: ["filter", "swell", "tail"], structure: "AACDEFG", gain: -2.5, linked: true,
     settings: { probStutter: 0.1 } },
   { id: "melody", label: "Melody",  folder: 2, transitions: ["swell", "tapestop", "tail", "stagger"], structure: "ABCDEFG", gain: -2.5,
@@ -48,6 +48,7 @@ const EFFECTS = [
   { key: "probRoll",     label: "Snare roll", only: ["drums"] },
   { key: "sidechain",    amount: true, label: "Sidechain pump", only: ["bass", "chords", "strings", "melody"] },
   { key: "reverb",       amount: true, label: "Reverb", not: ["drums", "bass"] },
+  { key: "saturation",   amount: true, label: "Saturation (warm overdrive)", only: ["drums", "bass"] },
   { key: "limiter",      amount: true, label: "Limiter (denser, louder body)", only: ["drums", "bass", "vocals"] },
   // These count how many happen (whole numbers), not a chance from 0 to 1.
   { key: "kick",         label: "Synth kick (hits per bar)", max: 4, step: 1, only: ["drums"] },
