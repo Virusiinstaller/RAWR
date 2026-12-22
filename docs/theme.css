@@ -180,4 +180,4 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 #sampleTable.no-locks .lockbtn{display:none}
 #sampleTable.no-locks td.locked{outline:0;background:none}
 #sampleTable.no-preview .acts button.aud{display:none}
-#showLocks.on,#showPlay.on{border-color:#E8505C;color:#F2F2F2}
+#showLocks.on,#showPlay.on{background:#E8505C;border-color:#E8505C;color:#121212}

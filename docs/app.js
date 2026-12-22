@@ -702,7 +702,7 @@ function renderSampleTable() {
 // show or hide the padlocks and the preview buttons in the table (hidden locks still apply)
 function setTableToggle(btn, cls, label, on) {
   $("sampleTable").classList.toggle(cls, !on);
-  btn.textContent = `${label}: ${on ? "on" : "off"}`;
+  btn.textContent = label;
   btn.classList.toggle("on", on);
   btn.setAttribute("aria-pressed", String(on));
   try { localStorage.setItem(`rawr-${cls}`, on ? "1" : "0"); } catch (_) {}
