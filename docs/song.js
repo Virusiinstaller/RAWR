@@ -199,12 +199,28 @@ export async function generateSong(cfg, samples, onProgress) {
 
   // intro and outro: when each track comes in during the first part and leaves during the last
   // ---- feel: normal, half-time or double-time for each part (drums and bass follow it) ----
+  const nParts = partBars ? partBars.length : 1;
   const feelOf = (j, seed) => {
     const f = (Array.isArray(cfg.partFeel) && cfg.partFeel[j]) || "normal";
     if (f !== "normal" || !cfg.feelRandom) return f;
     const r = dsp.makeRng(seed * 104729 + j * 31 + 7)(); // the seed picks a few parts when "Surprise me" is on
     return r < 0.18 ? "half" : r < 0.26 ? "double" : "normal";
   };
+  // "Surprise me" always changes at least one part: if the seed's draw leaves every free part normal,
+  // the seed also picks one free part to turn into half-time (or, less often, double-time)
+  const surpriseFor = (seed) => {
+    const out = Array.from({ length: nParts }, (_, j) => feelOf(j, seed));
+    if (cfg.feelRandom && !out.some((f, j) => f !== "normal" && !(cfg.partFeel && cfg.partFeel[j] && cfg.partFeel[j] !== "normal"))) {
+      const free = out.map((_, j) => j).filter((j) => !(cfg.partFeel && cfg.partFeel[j] && cfg.partFeel[j] !== "normal"));
+      if (free.length) {
+        const r = dsp.makeRng(seed * 7727 + 11);
+        out[free[Math.floor(r() * free.length)]] = r() < 0.75 ? "half" : "double";
+      }
+    }
+    return out;
+  };
+  const surprise = surpriseFor(o.seed);
+  const feelFor = (j, seed) => (cfg.feelRandom && seed === o.seed && surprise[j]) || feelOf(j, seed);
 
   // ---- key matching: every pitched sound is moved (at most 5 semitones) into one song key ----
   const PITCHED = new Set(["bass", "chords", "melody", "strings", "vocals", "fx"]);
@@ -318,7 +334,7 @@ export async function generateSong(cfg, samples, onProgress) {
       }
       let src = asLoop || sliced || keyed || sample;
       let poR = po;
-      const feel = feelOf(j, cs);
+      const feel = feelFor(j, cs);
       if (feel !== "normal" && po.followFeel !== false && (track.name === "drums" || track.name === "bass")) {
         const factor = feel === "half" ? 2 : 0.5;
         const fitted = asLoop || sliced || keyed || fitToBars(sample, po);
@@ -399,6 +415,7 @@ export async function generateSong(cfg, samples, onProgress) {
   const song = dsp.gain(mixed, g);
   song.keyInfo = { key: songKey, shifts: keyShifts };
   song.lockInfo = lockInfo;
+  song.feelInfo = surprise;
   song.stems = trackBufs.map((b, i) => ({ name: cfg.tracks[i].name, buffer: dsp.gain(b, g) }));
   return song;
 }

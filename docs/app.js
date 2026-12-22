@@ -1000,6 +1000,15 @@ $("generate").addEventListener("click", () => {
         tempo: cfg.tempo,
         gains: Object.fromEntries(cfg.tracks.map((t) => [t.name, t.gain || 0])),
       };
+      { // which parts "Surprise me" changed for this seed
+        const fi = song.feelInfo, fn = $("feelNote");
+        if (!$("feelRandom").checked) fn.textContent = "";
+        else {
+          const names = { half: "½× (half-time)", double: "2× (double-time)" };
+          const ch = (fi || []).map((f, j) => (f !== "normal" && !partFeel[j] ? `part ${j + 1} ${names[f]}` : null)).filter(Boolean);
+          fn.textContent = ch.length ? `Surprise timing for seed ${cfg.seed}: ${ch.join(", ")}. A new seed picks different parts.` : "Surprise timing: nothing free to change.";
+        }
+      }
       { // which key was used and how far each section moved
         const ki = song.keyInfo, note = $("keyNote");
         if (ki && ki.key) {
