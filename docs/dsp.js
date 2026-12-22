@@ -847,6 +847,33 @@ export function dubThrow(buf, tempo, rng, times = 1) {
   return out;
 }
 
+// Saturation: soft, warm overdrive. The sound is pushed into a tanh curve (at twice the sample rate,
+// so the new harmonics do not fold back as harshness), brought back to the level it came in at,
+// and blended with the original. amount 0 does nothing.
+export function saturate(buf, amount = 0.3) {
+  if (!(amount > 0)) return buf;
+  const drive = 1 + 9 * amount;
+  const wet = Math.min(1, 0.4 + amount);
+  const norm = 1 / Math.tanh(drive);
+  return mapChannels(buf, (c) => {
+    const n = c.length, out = new Float32Array(n);
+    let inE = 0, outE = 0, prev = 0;
+    for (let i = 0; i < n; i++) {
+      const x = c[i];
+      // two points per sample: the midpoint between the last sample and this one, then this one
+      const mid = Math.tanh(drive * 0.5 * (prev + x)) * norm;
+      const cur = Math.tanh(drive * x) * norm;
+      const y = 0.5 * (mid + cur);
+      prev = x;
+      out[i] = y;
+      inE += x * x; outE += y * y;
+    }
+    const k = outE > 0 ? Math.min(4, Math.sqrt(inE / outE)) : 1; // match the original loudness
+    for (let i = 0; i < n; i++) out[i] = c[i] * (1 - wet) + out[i] * k * wet;
+    return out;
+  });
+}
+
 // Limiter: pushes the level up by `amount` * 10 dB, then holds the peaks at a
 // ceiling with a short look-ahead (about 2 ms) and a slower release, so the
 // body of the sound gets denser without clipping. The result is scaled back to

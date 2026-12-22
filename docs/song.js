@@ -33,6 +33,7 @@ export const defaults = {
   kick: 0,           // synth kick hits per bar (0 = none)
   tapestop: 0,       // how many tape stops per track
   dubThrow: 0,       // how many dub delay throws per track
+  saturation: 0,     // 0-1, warm overdrive
   limiter: 0,        // 0-1, how hard the track is limited
   filterSweep: true, // low-pass opens up across the song
   swing: 0,          // 0-1, how far off-beat drum hits lay back (1 = triplet feel)
@@ -348,6 +349,7 @@ export async function generateSong(cfg, samples, onProgress) {
     if (to.dubThrow > 0) buf = dsp.dubThrow(buf, o.tempo, erng, to.dubThrow);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
     if (to.eq && to.eq !== "off") buf = applyEq(buf, track.name, to.eq);
+    if (to.saturation > 0) buf = dsp.saturate(buf, to.saturation);
     if (to.limiter > 0) buf = dsp.limiter(buf, to.limiter);
     if (io && pieces.length > 1) {
       // a sound that is not in the intro / outro is silent for the whole first / last part
