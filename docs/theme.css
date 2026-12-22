@@ -169,3 +169,9 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .chip button.aud{background:var(--accent,#E8505C);color:#121212;font-size:.62rem;padding-left:2px}
 .chip button.aud.playing,#sampleTable .acts button.aud.playing{background:#F2F2F2;color:#121212}
 #sampleTable .acts button.aud{color:#E8505C}
+
+/* table locks */
+.lockbtn{background:transparent !important;border:0 !important;padding:0 2px !important;min-height:0 !important;font-size:.8rem;width:auto !important;flex:none !important;opacity:.7}
+.lockbtn.on{opacity:1}
+#sampleTable th .lockbtn{margin-left:2px}
+#sampleTable td.locked{outline:1px solid #E8505C;outline-offset:-2px;background:rgba(232,80,92,.08)}

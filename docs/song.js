@@ -238,6 +238,7 @@ export async function generateSong(cfg, samples, onProgress) {
   const io = cfg.introOutro !== false ? planIntroOutro(cfg.tracks, o.seed) : null;
 
   const trackBufs = [];
+  const lockInfo = {}; // for the sample table's locks: the random state each part started from
   // Drum track (if any): the other sounds duck under its kicks. Tracks that duck wait for it.
   const drumTrack = cfg.tracks.findIndex((t) => t.name === "drums" && (t.pool || []).length);
   const drumIdx = new Set();
@@ -249,6 +250,12 @@ export async function generateSong(cfg, samples, onProgress) {
     const byName = new Map(parts.map((p) => [p.name, p]));
     const fallback = byName.get("other") || parts[0] || {};
     const rng = dsp.makeRng(o.seed * 1000 + ti + 1);
+    // Locks from the sample table: a locked part keeps the random numbers it was built with
+    // (its generator state, and the seed it was built under), so it comes out the same again.
+    const lockT = track.lock || null;
+    const lockOf = (j) => (lockT && lockT.parts && lockT.parts[j]) || null;
+    const partSeeds = [], partLocked = [];
+    const info = (lockInfo[track.name] = { parts: [], end: null });
 
     // A pool of samples: each distinct letter gets its own file, picked at
     // random without replacement (reused only if the pool is too small).
@@ -271,7 +278,12 @@ export async function generateSong(cfg, samples, onProgress) {
       const muted = !!planned && planned[j] === null;
       const sampleName = p.sample || (planned ? planned[j] : null) || auto[j] || track.sample;
       if (!sampleName) throw new Error(`Track "${track.name}" has no sample for part "${letter}".`);
-      const po = { ...o, ...(track.settings || {}), ...stripNames(p), bars };
+      const lk = lockOf(j);
+      const cs = lk ? lk.seed : o.seed; // the seed this part is built under
+      const prng = lk ? dsp.makeRngAt(lk.rng) : rng;
+      info.parts[j] = { seed: cs, rng: lk ? lk.rng : rng.state(), sample: sampleName };
+      partSeeds[j] = cs; partLocked[j] = !!lk;
+      const po = { ...o, ...(track.settings || {}), ...stripNames(p), bars, seed: cs };
       const sample = lookup(sampleName);
       // sample length in bars: typed for the section or part, else detected, else the default
       const typed = p.loopBars ?? (track.settings || {}).loopBars;
@@ -283,7 +295,7 @@ export async function generateSong(cfg, samples, onProgress) {
       // break slicing: cut the drum loop at its hits and rearrange them (the pattern is the same
       // wherever the same file is used, and uses its own random stream, so other seeds are untouched)
       const sliced = !asLoop && po.slice && track.name === "drums" && !sample.oneShot
-        ? sliceLoop(fitToBars(sample, po), po.tempo, o.seed * 7919 + hashStr(`${track.name}/${sampleName}`)) : null;
+        ? sliceLoop(fitToBars(sample, po), po.tempo, cs * 7919 + hashStr(`${track.name}/${sampleName}`)) : null;
       let keyed = null;
       if (songKey && PITCHED.has(track.name) && po.matchKey !== false && !asLoop && !sample.oneShot) {
         const k = keyOf(sampleName, sample, po);
@@ -295,7 +307,7 @@ export async function generateSong(cfg, samples, onProgress) {
           keyed = shiftMemo.get(id);
         }
       }
-      let piece = renderBeats(asLoop || sliced || keyed || sample, po, rng);
+      let piece = renderBeats(asLoop || sliced || keyed || sample, po, prng);
       if (po.swing > 0 && track.name === "drums") piece = swingHits(piece, po.tempo, po.swing);
       // part effects, in the order of sampswap.go
       // with a drum track, the pump follows its real kicks later; the beat grid is the fallback
@@ -311,7 +323,7 @@ export async function generateSong(cfg, samples, onProgress) {
     const tr = cfg.transitions;
     if (tr && tr.enabled && Array.isArray(track.transitions) && track.transitions.length && pieces.length > 1) {
       pieces = applyTransitions(pieces, pieceLetters, pieceBars, pieceSamples, track.transitions, {
-        tempo: o.tempo, seed: o.seed, trackIndex: ti, name: track.name,
+        tempo: o.tempo, seed: o.seed, seeds: partSeeds, locked: partLocked, trackIndex: ti, name: track.name,
         beats: tr.beats || 4, chance: tr.chance ?? 0.6, onlyChanges: tr.onlyChanges !== false,
       });
     }
@@ -321,15 +333,19 @@ export async function generateSong(cfg, samples, onProgress) {
     let buf = dsp.concat(pieces, sr, 2);
     // track effects, in the order of song.go (then reverb)
     const to = { ...o, ...(track.settings || {}) };
+    // when every part is locked and the row's end state is known, the whole sound is frozen
+    const frozen = !!(lockT && lockT.end != null && letters.every((_, j) => lockOf(j) || j >= partSeeds.length));
+    const erng = frozen ? dsp.makeRngAt(lockT.end) : rng;
+    info.end = erng.state();
     if (to.oneWordDelay) buf = dsp.oneWordDelay(buf, o.tempo);
-    if (to.toggle > 0) buf = dsp.toggle(buf, o.tempo, rng, to.toggle);
-    if (to.toggleFilter > 0) buf = dsp.toggleFilter(buf, o.tempo, rng, to.toggleFilter);
-    if (to.tapestop > 0) buf = dsp.tapestop(buf, o.tempo, rng, to.tapestop);
-    if (to.bitcrush > 0) buf = dsp.bitcrush(buf, rng, to.bitcrush);
+    if (to.toggle > 0) buf = dsp.toggle(buf, o.tempo, erng, to.toggle);
+    if (to.toggleFilter > 0) buf = dsp.toggleFilter(buf, o.tempo, erng, to.toggleFilter);
+    if (to.tapestop > 0) buf = dsp.tapestop(buf, o.tempo, erng, to.tapestop);
+    if (to.bitcrush > 0) buf = dsp.bitcrush(buf, erng, to.bitcrush);
     if (to.reverb > 0) buf = dsp.reverb(buf, to.reverb);
-    if (to.kick > 0) buf = dsp.kick(buf, o.tempo, rng, to.kick);
+    if (to.kick > 0) buf = dsp.kick(buf, o.tempo, erng, to.kick);
     // the two newest effects draw random numbers last, so they never shift older seeds
-    if (to.dubThrow > 0) buf = dsp.dubThrow(buf, o.tempo, rng, to.dubThrow);
+    if (to.dubThrow > 0) buf = dsp.dubThrow(buf, o.tempo, erng, to.dubThrow);
     if (track.filterSweep) buf = dsp.filterSweep(buf, 200, 20000);
     if (to.eq && to.eq !== "off") buf = applyEq(buf, track.name, to.eq);
     if (to.limiter > 0) buf = dsp.limiter(buf, to.limiter);
@@ -362,6 +378,7 @@ export async function generateSong(cfg, samples, onProgress) {
   const g = dsp.normalizeGain(mixed);
   const song = dsp.gain(mixed, g);
   song.keyInfo = { key: songKey, shifts: keyShifts };
+  song.lockInfo = lockInfo;
   song.stems = trackBufs.map((b, i) => ({ name: cfg.tracks[i].name, buffer: dsp.gain(b, g) }));
   return song;
 }

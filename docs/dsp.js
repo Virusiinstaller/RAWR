@@ -4,13 +4,29 @@
 // Seeded random number generator (mulberry32) so a seed reproduces a song.
 export function makeRng(seed) {
   let a = (seed >>> 0) || 1;
-  return function () {
+  const next = function () {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  next.state = () => a | 0; // where the generator is now, so a later generator can carry on from here
+  return next;
+}
+// A generator that carries on from a state taken with .state() (used to lock a part of a song).
+export function makeRngAt(state) {
+  // makeRng keeps its state private, so this builds one that starts exactly at `state`
+  let a = state | 0;
+  const next = function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  next.state = () => a | 0;
+  return next;
 }
 
 export function length(buf) {
