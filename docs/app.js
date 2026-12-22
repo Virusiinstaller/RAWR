@@ -7,6 +7,7 @@ import { detectBars, isOneShot } from "./detect.js";
 import { master } from "./master.js";
 import { balance } from "./balance.js";
 import { spectrum, SPEC_LOW, SPEC_HIGH } from "./meters.js";
+import { detectKey, NOTE } from "./key.js";
 import { EQ_PRESETS, EQ_DEFAULT, STYLES } from "./eq.js";
 import { KINDS } from "./transitions.js";
 import { describe, randomStructure } from "./structures.js";
@@ -35,6 +36,7 @@ const SECTIONS = [
 
 // The effects each section can use. Sliders are 0 to 1: the chance per beat,
 // or how much for sidechain and reverb. The first six names come from schollz/raw.
+for (const sec of SECTIONS) if (sec.id !== "drums") sec.settings.matchKey = true;
 const EFFECTS = [
   { key: "probStutter",  label: "Stutter", cap: { bass: 0.1, chords: 0.1, strings: 0.1 } },
   { key: "probReverse",  label: "Reverse", not: ["bass"] },
@@ -60,6 +62,7 @@ const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.n
 const SWITCHES = [
   { key: "keepPitch",    label: "Keep pitch when fitting to the tempo" },
   { key: "slice",        label: "Slice breaks (rearrange the hits)", only: ["drums"] },
+  { key: "matchKey",     label: "Match the song's key", only: ["bass", "chords", "melody", "strings", "vocals", "fx"] },
   { key: "oneShots",     label: "Treat short samples as one-shots" },
   { key: "tapedeck",     label: "Tape saturation" },
   { key: "oneWordDelay", label: "Echo in the gaps", only: ["melody", "strings", "vocals"] },
@@ -437,8 +440,11 @@ function refresh(s) {
     const found = autoBars() ? (samples.get(`${s.id}/${name}`) || {}).detected : null;
     const isOne = autoBars() && s.settings.oneShots !== false && (samples.get(`${s.id}/${name}`) || {}).oneShot;
     chip.textContent = found ? `${name} · ${found.bars} bar${found.bars === 1 ? "" : "s"}` : isOne ? `${name} · one-shot` : name;
+    const sk = (samples.get(`${s.id}/${name}`) || {}).key;
+    if (sk && sk.reliable) chip.textContent += ` · ${sk.name}`;
     if (isOne) chip.title = "A single hit: RAWR plays it at its own length on the beat. Untick the one-shots box in this section's Effects to treat it as a loop instead.";
     if (found) chip.title = `Detected ${found.bars} bars at about ${found.bpm} BPM (from the ${found.source})`;
+    if (sk && sk.reliable) chip.title = (chip.title ? chip.title + "\n" : "") + `Key as recorded: ${sk.name}. RAWR may shift it to match the song key.`;
     const L = lv.get(name), bl = (samples.get(`${s.id}/${name}`) || {}).loudness;
     if (autoLevel() && L && Math.abs(L.db) >= 0.1) {
       chip.textContent += ` · ${L.db > 0 ? "+" : ""}${L.db.toFixed(1)} dB`;
@@ -475,6 +481,7 @@ async function addFiles(s, list, input) {
       buf.detectedBars = found ? found.bars : undefined;
       buf.detected = found;
       buf.oneShot = !found && isOneShot(buf, f.name);
+      if (s.id !== "drums" && !buf.oneShot) { try { buf.key = detectKey(buf); } catch (_) {} }
       buf.loudness = loudness(buf);
       buf.peak = peak(buf);
       samples.set(`${s.id}/${f.name}`, buf);
@@ -531,6 +538,7 @@ function buildConfig() {
       onlyChanges: $("trOnly").checked,
     },
     swing: Number($("swing").value) / 100,
+    songKey: $("songKey").value,
     seed: Number($("seed").value),
     tracks,
   };
@@ -822,6 +830,16 @@ $("generate").addEventListener("click", () => {
         tempo: cfg.tempo,
         gains: Object.fromEntries(cfg.tracks.map((t) => [t.name, t.gain || 0])),
       };
+      { // which key was used and how far each section moved
+        const ki = song.keyInfo, note = $("keyNote");
+        if (ki && ki.key) {
+          const moved = Object.entries(ki.shifts).map(([n, a]) => {
+            const used = a.filter((v) => v);
+            return used.length ? `${n} ${used.map((v) => (v > 0 ? "+" : "") + v).join("/")}` : null;
+          }).filter(Boolean);
+          note.textContent = `Song key used: ${ki.key.name}. ` + (moved.length ? `Moved: ${moved.join(", ")} semitones.` : "Nothing needed moving.");
+        } else note.textContent = cfg.songKey === "off" ? "Key matching is off: every sample keeps its own key." : "No clear key found in your samples, so nothing was shifted.";
+      }
       drawNowStrip();
       curBuf = curBufA = null;
       showPlayer(cfg);

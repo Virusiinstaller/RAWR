@@ -4,6 +4,7 @@ import { applyTransitions } from "./transitions.js";
 import { loudness, peak, levelGains } from "./level.js";
 import { applyEq } from "./eq.js";
 import { sliceLoop, swingHits } from "./slicer.js";
+import { detectKey, shiftFor, shiftKeepLength, pickSongKey, NOTE } from "./key.js";
 import { planIntroOutro, applyIntro, applyOutro } from "./introoutro.js";
 
 export const defaults = {
@@ -196,6 +197,44 @@ export async function generateSong(cfg, samples, onProgress) {
   const total = partBars ? partBars.reduce((a, b) => a + b, 0) : o.bars;
 
   // intro and outro: when each track comes in during the first part and leaves during the last
+  // ---- key matching: every pitched sound is moved (at most 5 semitones) into one song key ----
+  const PITCHED = new Set(["bass", "chords", "melody", "strings", "vocals", "fx"]);
+  const fitMemo = new Map(), keyMemo = new Map(), shiftMemo = new Map();
+  const loopBarsOf = (track, sample) => (track.settings || {}).loopBars ?? (cfg.autoBars === false ? undefined : sample.detectedBars) ?? o.loopBars;
+  const fittedOf = (name, sample, po) => {
+    const id = `${name}|${po.loopBars}|${po.keepPitch}`;
+    if (!fitMemo.has(id)) fitMemo.set(id, fitToBars(sample, po));
+    return fitMemo.get(id);
+  };
+  const keyOf = (name, sample, po) => {
+    const id = `${name}|${po.loopBars}|${po.keepPitch}`;
+    if (!keyMemo.has(id)) keyMemo.set(id, detectKey(fittedOf(name, sample, po)));
+    return keyMemo.get(id);
+  };
+  let songKey = null;
+  const keyShifts = {};
+  const keyMode = cfg.songKey || "auto";
+  if (keyMode !== "off") {
+    if (keyMode !== "auto") {
+      const [t, mode] = String(keyMode).split(":");
+      songKey = { tonic: Number(t), mode: mode === "minor" ? "minor" : "major" };
+      songKey.name = `${NOTE[songKey.tonic]} ${songKey.mode}`;
+    } else {
+      const votes = [];
+      for (const track of cfg.tracks) {
+        if (!PITCHED.has(track.name) || (track.settings || {}).matchKey === false) continue;
+        for (const name of Array.isArray(track.pool) ? track.pool : []) {
+          if (!samples.has(name)) continue;
+          const smp = lookup(name);
+          if (smp.oneShot) continue;
+          const po = { ...o, ...(track.settings || {}), loopBars: loopBarsOf(track, smp) };
+          votes.push({ key: keyOf(name, smp, po), weight: track.name === "bass" ? 2 : 1 });
+        }
+      }
+      songKey = pickSongKey(votes);
+    }
+  }
+
   const io = cfg.introOutro !== false ? planIntroOutro(cfg.tracks, o.seed) : null;
 
   const trackBufs = [];
@@ -245,7 +284,18 @@ export async function generateSong(cfg, samples, onProgress) {
       // wherever the same file is used, and uses its own random stream, so other seeds are untouched)
       const sliced = !asLoop && po.slice && track.name === "drums" && !sample.oneShot
         ? sliceLoop(fitToBars(sample, po), po.tempo, o.seed * 7919 + hashStr(`${track.name}/${sampleName}`)) : null;
-      let piece = renderBeats(asLoop || sliced || sample, po, rng);
+      let keyed = null;
+      if (songKey && PITCHED.has(track.name) && po.matchKey !== false && !asLoop && !sample.oneShot) {
+        const k = keyOf(sampleName, sample, po);
+        const sh = k.reliable ? shiftFor(k, songKey) : null;
+        (keyShifts[track.name] = keyShifts[track.name] || []).push(sh);
+        if (sh) {
+          const id = `${sampleName}|${po.loopBars}|${po.keepPitch}|${sh}`;
+          if (!shiftMemo.has(id)) shiftMemo.set(id, shiftKeepLength(fittedOf(sampleName, sample, po), sh));
+          keyed = shiftMemo.get(id);
+        }
+      }
+      let piece = renderBeats(asLoop || sliced || keyed || sample, po, rng);
       if (po.swing > 0 && track.name === "drums") piece = swingHits(piece, po.tempo, po.swing);
       // part effects, in the order of sampswap.go
       // with a drum track, the pump follows its real kicks later; the beat grid is the fallback
@@ -311,6 +361,7 @@ export async function generateSong(cfg, samples, onProgress) {
   // Scale the stems by the same amount as the mix, so the stems add up to it.
   const g = dsp.normalizeGain(mixed);
   const song = dsp.gain(mixed, g);
+  song.keyInfo = { key: songKey, shifts: keyShifts };
   song.stems = trackBufs.map((b, i) => ({ name: cfg.tracks[i].name, buffer: dsp.gain(b, g) }));
   return song;
 }
