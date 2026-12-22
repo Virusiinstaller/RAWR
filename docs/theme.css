@@ -175,3 +175,9 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .lockbtn.on{opacity:1}
 #sampleTable th .lockbtn{margin-left:2px}
 #sampleTable td.locked{outline:1px solid #E8505C;outline-offset:-2px;background:rgba(232,80,92,.08)}
+
+/* table toggles */
+#sampleTable.no-locks .lockbtn{display:none}
+#sampleTable.no-locks td.locked{outline:0;background:none}
+#sampleTable.no-preview .acts button.aud{display:none}
+#showLocks.on,#showPlay.on{border-color:#E8505C;color:#F2F2F2}
