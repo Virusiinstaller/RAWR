@@ -164,3 +164,8 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .mbbox legend{padding:0 8px;font-family:'Big Shoulders','Arial Narrow',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:#F2F2F2}
 .subbox label.check{margin:8px 0 2px}
 .subbox input[type=range]:disabled{opacity:.35}
+
+/* audition buttons on sample chips and in the sample table */
+.chip button.aud{background:var(--accent,#E8505C);color:#121212;font-size:.62rem;padding-left:2px}
+.chip button.aud.playing,#sampleTable .acts button.aud.playing{background:#F2F2F2;color:#121212}
+#sampleTable .acts button.aud{color:#E8505C}

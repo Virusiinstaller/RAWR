@@ -450,10 +450,12 @@ function refresh(s) {
       chip.textContent += ` · ${L.db > 0 ? "+" : ""}${L.db.toFixed(1)} dB`;
       chip.title = (chip.title ? chip.title + "\n" : "") + `Auto-level: ${bl.toFixed(1)} LUFS, adjusted ${L.db.toFixed(1)} dB to match this section`;
     }
+    chip.prepend(auditionButton(`${s.id}/${name}`, name));
     const x = document.createElement("button");
     x.textContent = "×";
     x.setAttribute("aria-label", `Remove ${name}`);
     x.addEventListener("click", () => {
+      if (aud && aud.key === `${s.id}/${name}`) stopAudition();
       files[s.id] = files[s.id].filter((n) => n !== name);
       samples.delete(`${s.id}/${name}`);
       delete assign[s.id]; if (lastPlan) delete lastPlan[s.id];
@@ -593,6 +595,7 @@ function renderSampleTable() {
           b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label); b.disabled = !!off;
           b.addEventListener("click", fn); acts.appendChild(b);
         };
+        acts.appendChild(auditionButton(name, shortName(name)));
         mk(`Move ${shortName(name)} to the previous part`, "‹", () => setCell(s, j, null, j - 1), j === 0);
         mk(`Move ${shortName(name)} to the next part`, "›", () => setCell(s, j, null, j + 1), j === plan.length - 1);
         mk(`Remove ${shortName(name)} from this part`, "×", () => setCell(s, j, null));
@@ -609,6 +612,7 @@ function renderSampleTable() {
     }
   }
   $("sampleTableScroll").replaceChildren(tbl);
+  syncAud();
 }
 $("sampleReset").addEventListener("click", () => {
   for (const k of Object.keys(assign)) delete assign[k];
@@ -786,6 +790,57 @@ for (const st of STYLES) {
   $("styleRow").appendChild(btn);
 }
 
+// ---- audition: play one loaded sample on its own, as recorded ----
+let aud = null; // { key, src }
+function syncAud() {
+  for (const b of document.querySelectorAll("button[data-aud]")) {
+    const on = !!aud && aud.key === b.dataset.aud;
+    b.textContent = on ? "■" : "▶";
+    b.classList.toggle("playing", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+}
+function stopAudition() {
+  if (aud) { const a = aud; aud = null; a.src.onended = null; try { a.src.stop(); } catch (_) {} }
+  syncAud();
+}
+function auditionSample(key) {
+  const wasThis = aud && aud.key === key;
+  stopAudition();
+  if (wasThis) return;
+  const b = samples.get(key);
+  if (!b) return;
+  if (source) stop(); // the song and a sample never play together
+  const c = getCtx();
+  if (c.state === "suspended") c.resume();
+  const ab = c.createBuffer(b.channels.length, b.channels[0].length, b.sampleRate);
+  b.channels.forEach((ch, i) => ab.copyToChannel(ch, i));
+  const src = c.createBufferSource();
+  src.buffer = ab;
+  // a short fade at both ends so starting and stopping never clicks
+  const g = c.createGain(), t = c.currentTime, fade = Math.min(0.01, ab.duration / 4);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(1, t + fade);
+  g.gain.setValueAtTime(1, t + Math.max(fade, ab.duration - fade));
+  g.gain.linearRampToValueAtTime(0, t + ab.duration);
+  src.connect(g); g.connect(c.destination);
+  src.onended = () => { if (aud && aud.src === src) { aud = null; syncAud(); } };
+  aud = { key, src };
+  src.start();
+  syncAud();
+}
+function auditionButton(key, name) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.aud = key;
+  b.textContent = "▶";
+  b.className = "aud";
+  b.setAttribute("aria-label", `Play ${name}`);
+  b.title = "Play this sample on its own, as recorded";
+  b.addEventListener("click", () => auditionSample(key));
+  return b;
+}
+
 function stop() {
   if (source) { try { source.stop(); } catch (_) {} source = null; }
   $("play").textContent = "Play";
@@ -883,6 +938,7 @@ function toBuffer(c, fin) {
 }
 function startAt(frac) {
   if (!song) return;
+  stopAudition();
   const c = getCtx();
   const useOrig = abOriginal && $("mOn").checked;
   if (useOrig) { if (!curBufA) curBufA = toBuffer(c, originalSong()); }
