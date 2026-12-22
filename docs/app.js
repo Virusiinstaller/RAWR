@@ -699,6 +699,20 @@ function renderSampleTable() {
   $("sampleUnlock").hidden = !anyLocks();
   syncAud();
 }
+// show or hide the padlocks and the preview buttons in the table (hidden locks still apply)
+function setTableToggle(btn, cls, label, on) {
+  $("sampleTable").classList.toggle(cls, !on);
+  btn.textContent = `${label}: ${on ? "on" : "off"}`;
+  btn.classList.toggle("on", on);
+  btn.setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem(`rawr-${cls}`, on ? "1" : "0"); } catch (_) {}
+}
+for (const [id, cls, label] of [["showLocks", "no-locks", "Locks"], ["showPlay", "no-preview", "Preview"]]) {
+  let on = true;
+  try { on = localStorage.getItem(`rawr-${cls}`) !== "0"; } catch (_) {}
+  setTableToggle($(id), cls, label, on);
+  $(id).addEventListener("click", () => setTableToggle($(id), cls, label, $(id).getAttribute("aria-pressed") !== "true"));
+}
 $("sampleUnlock").addEventListener("click", () => { clearLocks(); renderSampleTable(); status("All locks removed."); });
 $("sampleReset").addEventListener("click", () => {
   for (const k of Object.keys(assign)) delete assign[k];
