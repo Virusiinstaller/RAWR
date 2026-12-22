@@ -37,6 +37,7 @@ const SECTIONS = [
 // The effects each section can use. Sliders are 0 to 1: the chance per beat,
 // or how much for sidechain and reverb. The first six names come from schollz/raw.
 for (const sec of SECTIONS) if (sec.id !== "drums") sec.settings.matchKey = true;
+for (const sec of SECTIONS) if (sec.id === "drums" || sec.id === "bass") sec.settings.followFeel = true;
 const EFFECTS = [
   { key: "probStutter",  label: "Stutter", cap: { bass: 0.1, chords: 0.1, strings: 0.1 } },
   { key: "probReverse",  label: "Reverse", not: ["bass"] },
@@ -62,6 +63,7 @@ const EFFECTS = [
 const fits = (fx, s) => (!fx.only || fx.only.includes(s.id)) && !(fx.not && fx.not.includes(s.id));
 const SWITCHES = [
   { key: "keepPitch",    label: "Keep pitch when fitting to the tempo" },
+  { key: "followFeel",   label: "Follow the part feel (half-time / double-time)", only: ["drums", "bass"] },
   { key: "slice",        label: "Slice breaks (rearrange the hits)", only: ["drums"] },
   { key: "matchKey",     label: "Match the song's key", only: ["bass", "chords", "melody", "strings", "vocals", "fx"] },
   { key: "oneShots",     label: "Treat short samples as one-shots" },
@@ -205,6 +207,7 @@ function buildEffects(s) {
 // song's bar count, and typing in "Song bars" splits that total evenly.
 const MIN_PART = 1, MAX_PART = 64;
 let partLengths = [];
+let partFeel = []; // "normal" | "half" | "double" for each part
 
 function evenSplit(total, n) {
   const out = [];
@@ -248,6 +251,18 @@ function renderPartLengths() {
     // tidy the typed number when finished, without rebuilding the inputs
     label.querySelector("input").addEventListener("change", (e) => { e.target.value = partLengths[i]; });
     box.appendChild(label);
+  });
+  // the feel of each part: normal, half-time or double-time
+  const fbox = $("partfeel");
+  fbox.innerHTML = "";
+  partLengths.forEach((_, i) => {
+    const label = document.createElement("label");
+    const cur = partFeel[i] || "normal";
+    label.innerHTML = `<span>${i + 1}·${letters[i] || ""}</span>
+      <select aria-label="Part ${i + 1} (${letters[i] || ""}) timing: 1× normal, ½× half-time, 2× double-time" title="1× normal, ½× half-time, 2× double-time">${[["normal", "1×"], ["half", "½×"], ["double", "2×"]]
+        .map(([v, n]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+    label.querySelector("select").addEventListener("change", (e) => { partFeel[i] = e.target.value; });
+    fbox.appendChild(label);
   });
   renderTimeline();
 }
@@ -542,6 +557,8 @@ function buildConfig() {
     tempo: Number($("tempo").value),
     bars: partLengths.length ? sumBars() : Number($("bars").value),
     partBars: partLengths.slice(),
+    partFeel: partFeel.slice(0, partLengths.length),
+    feelRandom: $("feelRandom").checked,
     loopBars: DEFAULT_LOOP_BARS,
     autoBars: autoBars(),
     autoLevel: autoLevel(),

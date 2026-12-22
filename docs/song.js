@@ -3,7 +3,7 @@ import * as dsp from "./dsp.js";
 import { applyTransitions } from "./transitions.js";
 import { loudness, peak, levelGains } from "./level.js";
 import { applyEq } from "./eq.js";
-import { sliceLoop, swingHits } from "./slicer.js";
+import { sliceLoop, swingHits, retimeLoop } from "./slicer.js";
 import { detectKey, shiftFor, shiftKeepLength, pickSongKey, NOTE } from "./key.js";
 import { planIntroOutro, applyIntro, applyOutro } from "./introoutro.js";
 
@@ -198,6 +198,14 @@ export async function generateSong(cfg, samples, onProgress) {
   const total = partBars ? partBars.reduce((a, b) => a + b, 0) : o.bars;
 
   // intro and outro: when each track comes in during the first part and leaves during the last
+  // ---- feel: normal, half-time or double-time for each part (drums and bass follow it) ----
+  const feelOf = (j, seed) => {
+    const f = (Array.isArray(cfg.partFeel) && cfg.partFeel[j]) || "normal";
+    if (f !== "normal" || !cfg.feelRandom) return f;
+    const r = dsp.makeRng(seed * 104729 + j * 31 + 7)(); // the seed picks a few parts when "Surprise me" is on
+    return r < 0.18 ? "half" : r < 0.26 ? "double" : "normal";
+  };
+
   // ---- key matching: every pitched sound is moved (at most 5 semitones) into one song key ----
   const PITCHED = new Set(["bass", "chords", "melody", "strings", "vocals", "fx"]);
   const fitMemo = new Map(), keyMemo = new Map(), shiftMemo = new Map();
@@ -308,7 +316,17 @@ export async function generateSong(cfg, samples, onProgress) {
           keyed = shiftMemo.get(id);
         }
       }
-      let piece = renderBeats(asLoop || sliced || keyed || sample, po, prng);
+      let src = asLoop || sliced || keyed || sample;
+      let poR = po;
+      const feel = feelOf(j, cs);
+      if (feel !== "normal" && po.followFeel !== false && (track.name === "drums" || track.name === "bass")) {
+        const factor = feel === "half" ? 2 : 0.5;
+        const fitted = asLoop || sliced || keyed || fitToBars(sample, po);
+        src = track.name === "drums" ? retimeLoop(fitted, po.tempo, factor)
+          : dsp.stretch(fitted, Math.round(fitted.channels[0].length * factor));
+        poR = { ...po, loopBars: po.loopBars * factor };
+      }
+      let piece = renderBeats(src, poR, prng);
       if (po.swing > 0 && track.name === "drums") piece = swingHits(piece, po.tempo, po.swing);
       // part effects, in the order of sampswap.go
       // with a drum track, the pump follows its real kicks later; the beat grid is the fallback
