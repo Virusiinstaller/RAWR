@@ -160,11 +160,11 @@ export function retimeLoop(loop, tempo, factor) {
   if (hits.length < 4) return dsp.stretch(loop, newLen);
   const out = loop.channels.map(() => new Float32Array(newLen));
   const fadeLen = Math.round(0.003 * sr);
-  hits.forEach((start, i) => {
-    const end = i + 1 < hits.length ? hits[i + 1] : len;
-    const at = Math.round(start * factor);
-    const nextAt = i + 1 < hits.length ? Math.round(hits[i + 1] * factor) : newLen;
-    const n = Math.max(0, Math.min(end - start, nextAt - at, newLen - at));
+  const mono0 = mono(loop);
+  let ref = 0;
+  for (let i = 0; i < mono0.length; i++) ref = Math.max(ref, Math.abs(mono0[i]));
+  const put = (start, n, at) => {
+    n = Math.min(n, newLen - at);
     if (n < 2) return;
     const fade = Math.min(fadeLen, n >> 1);
     loop.channels.forEach((c, ch) => {
@@ -174,6 +174,39 @@ export function retimeLoop(loop, tempo, factor) {
         out[ch][at + k] += c[start + k] * g;
       }
     });
+  };
+  hits.forEach((start, i) => {
+    const end = i + 1 < hits.length ? hits[i + 1] : len;
+    const natural = end - start;
+    const kind = classify(loop, start, natural, ref);
+    if (factor > 1 && kind === "hat") {
+      // In half-time the kicks and snares spread out, but the hats keep their own spacing, so the
+      // gaps between the heavy hits are filled by the hats (as a drummer plays half-time), and the
+      // hat pattern plays once for every loop of the original length.
+      for (let rep = 0; rep < Math.round(factor); rep++) put(start, natural, start + rep * len);
+      return;
+    }
+    const at = Math.round(start * factor);
+    const nextAt = i + 1 < hits.length ? Math.round(hits[i + 1] * factor) : newLen;
+    const room = Math.max(0, nextAt - at);
+    // Half-time: the space after a heavy hit is filled by letting its own tail ring out longer
+    // (the attack is untouched; the decay is stretched and fades away), instead of cutting to silence.
+    const target = Math.min(room, Math.round(natural * 3));
+    if (factor > 1 && target > natural * 1.15 && natural > Math.round(0.03 * sr)) {
+      const headLen = Math.floor(natural * 0.4);
+      put(start, headLen, at);
+      const tail = dsp.stretch(dsp.slice(loop, start + headLen, start + natural), target - headLen);
+      const tl = tail.channels[0].length;
+      const fade = Math.min(fadeLen, tl >> 1);
+      tail.channels.forEach((c, ch) => {
+        for (let k = 0; k < tl && at + headLen + k < newLen; k++) {
+          let g = Math.exp((-1.2 * k) / tl);
+          if (k < fade) g *= k / fade;
+          if (tl - 1 - k < fadeLen) g *= (tl - 1 - k) / fadeLen;
+          out[ch][at + headLen + k] += c[k] * g;
+        }
+      });
+    } else put(start, Math.max(0, Math.min(natural, room)), at);
   });
   return { sampleRate: sr, channels: out };
 }
