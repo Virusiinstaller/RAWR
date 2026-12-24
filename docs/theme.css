@@ -189,3 +189,6 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .problem{margin:8px 0;padding:10px 12px;border:1px solid #E8505C;border-left-width:4px;border-radius:10px;background:rgba(232,80,92,.12);color:#F2F2F2;font-size:.9rem;line-height:1.35}
 .problem[hidden]{display:none}
 #tempo[aria-invalid="true"]{outline:2px solid #E8505C}
+
+/* structure boxes: a brief red flash when a character is refused */
+input[aria-invalid="true"]{outline:2px solid #E8505C}

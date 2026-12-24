@@ -81,6 +81,31 @@ const MASTER_DEFAULT = "ABCDEFG";
 const clean = (v) => String(v).toUpperCase().replace(/[^A-G]/g, "").slice(0, 7);
 
 const $ = (id) => document.getElementById(id);
+
+// A structure box takes only the letters A to G (at most 7). Anything else is refused as it is typed
+// or pasted, and anything that gets in some other way is stripped, with a short note saying why.
+function lettersOnly(input, onChange) {
+  const flag = (on) => { input.setAttribute("aria-invalid", String(on)); if (on) setTimeout(() => input.setAttribute("aria-invalid", "false"), 1200); };
+  input.setAttribute("pattern", "[A-Ga-g]{1,7}");
+  input.setAttribute("autocomplete", "off");
+  input.setAttribute("autocorrect", "off");
+  input.addEventListener("beforeinput", (e) => {
+    if (typeof e.data === "string" && e.data && !e.isComposing && /[^A-Ga-g]/.test(e.data) && !/^[A-Ga-g]+$/.test(e.data)) {
+      // refuse the whole insertion unless it is only structure letters (a paste with other characters is cleaned instead)
+      if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") return;
+      e.preventDefault();
+      flag(true);
+    }
+  });
+  const tidy = () => {
+    const before = input.value, after = clean(before);
+    if (before !== after) { input.value = after; flag(true); }
+    if (onChange) onChange();
+  };
+  input.addEventListener("input", tidy);
+  input.addEventListener("change", tidy);
+  input.addEventListener("blur", tidy);
+}
 const samples = new Map();           // "section/file name" -> { sampleRate, channels }
 const files = Object.fromEntries(SECTIONS.map((s) => [s.id, []])); // section -> [file names]
 let ctx = null;
@@ -140,10 +165,7 @@ for (const s of SECTIONS) {
     </details>`;
   $("sections").appendChild(el);
   $(`file-${s.id}`).addEventListener("change", (e) => addFiles(s, [...e.target.files], e.target));
-  $(`structure-${s.id}`).addEventListener("input", (e) => {
-    e.target.value = clean(e.target.value);
-    refresh(s);
-  });
+  lettersOnly($(`structure-${s.id}`), () => refresh(s));
   $(`link-${s.id}`).addEventListener("click", () => setLinked(s, !s.linked));
   buildEffects(s);
   buildTransitions(s);
@@ -411,10 +433,7 @@ function setLinked(s, linked) {
 
 // ---- master structure ----
 $("master-structure").value = MASTER_DEFAULT;
-$("master-structure").addEventListener("input", () => {
-  $("master-structure").value = clean($("master-structure").value);
-  refreshAll();
-});
+lettersOnly($("master-structure"), refreshAll);
 $("master-rand").addEventListener("click", () => {
   $("master-structure").value = randomStructure();
   refreshAll();
