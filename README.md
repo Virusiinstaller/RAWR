@@ -70,18 +70,18 @@ RAWR is available on the Google Play Store.
 
 New in RAWR. While a song is being built, a progress bar under the Generate and Play buttons fills from 0 to 100%, with the status line saying which section and part is being built (for example "Building chords (3 of 4), part 4 of 7…"). The Generate button is switched off while it runs, so a second tap cannot start a second build.
 
-## one-tap styles
+## one-tap mastering types
 
-New in RAWR. The Mastering panel has **Jungle**, **Breakcore**, **Drum & Bass** and **Two-Step** buttons. Each sets every section's EQ preset and the mastering controls together; nothing else (tempo, effects, samples) changes.
+The Mastering panel has **Mastering type 1** to **4** buttons. Each sets every section's EQ preset and the mastering controls together; nothing else (tempo, effects, samples) changes.
 
-| style | section EQ | mastering |
+| type | section EQ | mastering |
 |---|---|---|
-| Jungle | Drums Punch, Bass Clean sub | low cut 30 Hz, bass +1, glue 0.3, width 1.0, bass mono, -9 LUFS |
-| Breakcore | Drums Crisp, Bass Growl | low cut 30 Hz, mids -1, treble +2, glue 0.5, width 1.1, bass mono, -9 LUFS |
-| Drum & Bass | Drums Crisp, Bass Clean sub | low cut 30 Hz, bass +0.5, treble +1, glue 0.3, width 1.2, bass mono, -9 LUFS |
-| Two-Step | Drums Punch, Bass Warm, Chords Warm, Melody Soft, FX Dark | low cut 30 Hz, bass +1.5, glue 0.25, width 1.1, bass mono, -11 LUFS |
+| 1 | Drums Punch, Bass Clean sub | low cut 30 Hz, bass +1, glue 0.3, width 1.0, bass mono, -9 LUFS |
+| 2 | Drums Crisp, Bass Growl | low cut 30 Hz, mids -1, treble +2, glue 0.5, width 1.1, bass mono, -9 LUFS |
+| 3 | Drums Crisp, Bass Clean sub | low cut 30 Hz, bass +0.5, treble +1, glue 0.3, width 1.2, bass mono, -9 LUFS |
+| 4 | Drums Punch, Bass Warm, Chords Warm, Melody Soft, FX Dark | low cut 30 Hz, bass +1.5, glue 0.25, width 1.1, bass mono, -11 LUFS |
 
-All four use Chords Make room, Melody Present (Two-Step: Soft), Strings Lush, Vocals Clear and FX Bright (Two-Step: Dark) unless listed above. They are starting points chosen by reading about each style, not tuned by ear.
+All four use Chords Make room, Melody Present (type 4: Soft), Strings Lush, Vocals Clear and FX Bright (type 4: Dark) unless listed above. They are starting points, not tuned by ear.
 
 ## EQ presets
 

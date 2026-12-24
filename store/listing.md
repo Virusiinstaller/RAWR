@@ -4,10 +4,10 @@
 (The full name "RAWR: Random Audio Workstation Rewind" is 37 characters; Google Play stops at 30. "Rewind" is in the feature graphic and the description.)
 
 **Short description (80 characters or fewer):**
-Make jungle and breakcore songs from your own samples. Free, no ads, offline.
+Make songs from your own samples. Free, no ads, offline.
 
 **Full description (4000 characters or fewer):**
-RAWR (random audio workstation rewind) builds whole songs from your own audio samples, and is at its best for jungle and breakcore.
+RAWR (random audio workstation rewind) builds whole songs from your own audio samples.
 
 Load drum breaks, bass, chords, melodies, strings, vocals and FX into their own sections. RAWR slices and rearranges them into a full seven-part song, with a different arrangement every time you press Generate. Like the seed? Keep it: the same seed and samples always give the same song.
 
@@ -18,7 +18,7 @@ WHAT IT DOES
 - Auto-level evens out your samples; auto-balance evens out each part of the mix.
 - Effects chosen to suit each sound: stutters, reverse, pitch jumps, chops, snare rolls, tape stops, bitcrush, dub delay throws, limiter and more.
 - Transitions between parts, and an intro and outro that bring sounds in and out gradually.
-- EQ presets for every section, and one-tap Jungle, Breakcore, Drum & Bass and Two-Step styles.
+- EQ presets for every section, and one-tap mastering types and grooves.
 - Mastering: low cut, tone, glue compression, stereo width and a loudness target.
 - Random song names inspired by science fiction and fantasy.
 - Save the full song, or each part (stem) on its own, as WAV files.

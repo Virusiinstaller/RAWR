@@ -5,7 +5,7 @@
 //    whole number of bars (1, 2, 4, 8 or 16), so for each of those bar counts the length
 //    implies a tempo. Keep the counts whose tempo is close to a whole number and inside the
 //    range RAWR is built for, then take the one nearest the middle of that range (170 BPM,
-//    the jungle / drum and bass centre). If none fits, give up and return null so the
+//    the centre of that range). If none fits, give up and return null so the
 //    default is used.
 // Silence at the ends is ignored.
 

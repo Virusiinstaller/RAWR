@@ -1417,12 +1417,12 @@ updateLoopPlaceholders();
 $("collapseAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = false; }));
 $("expandAll").addEventListener("click", () => document.querySelectorAll("details.sec").forEach((d) => { d.open = true; }));
 
-// ---- grooves: a tempo and a drum swing to suit each style ----
+// ---- grooves: a tempo and a drum swing in one tap ----
 const GROOVES = [
-  { label: "Jungle", tempo: 165, swing: 30 },
-  { label: "Breakcore", tempo: 180, swing: 0 },
-  { label: "Drum & Bass", tempo: 174, swing: 15 },
-  { label: "Two-Step", tempo: 135, swing: 40 },
+  { label: "Groove 1", tempo: 165, swing: 30 },
+  { label: "Groove 2", tempo: 180, swing: 0 },
+  { label: "Groove 3", tempo: 174, swing: 15 },
+  { label: "Groove 4", tempo: 135, swing: 40 },
 ];
 $("swing").addEventListener("input", () => { $("swingOut").textContent = `${$("swing").value}%`; });
 for (const g of GROOVES) {
@@ -1431,7 +1431,7 @@ for (const g of GROOVES) {
   btn.addEventListener("click", () => {
     $("tempo").value = g.tempo; $("tempo").dispatchEvent(new Event("input"));
     $("swing").value = g.swing; $("swing").dispatchEvent(new Event("input"));
-    $("grooveNote").textContent = `${g.label} groove: ${g.tempo} BPM, swing ${g.swing}%. Change either one to fine-tune it.`;
+    $("grooveNote").textContent = `${g.label}: ${g.tempo} BPM, swing ${g.swing}%. Change either one to fine-tune it.`;
   });
   $("grooveRow").appendChild(btn);
 }
