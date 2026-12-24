@@ -62,16 +62,16 @@ export function applyEq(buf, section, id) {
 // One-tap styles: an EQ preset for every section plus the mastering settings.
 // `m` uses the mastering panel's controls (target in LUFS, "" = peak ceiling only).
 export const STYLES = [
-  { id: "jungle", pump: { bass: 0.3, chords: 0.35, strings: 0.35, release: "medium" }, label: "Jungle",
+  { id: "type1", pump: { bass: 0.3, chords: 0.35, strings: 0.35, release: "medium" }, label: "Mastering type 1",
     eq: { drums: "punch", bass: "sub", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
     m: { low: 30, bass: 1, mid: 0, treble: 0, sub: { on: true, gain: 2, freq: 50, tight: 0.4 }, mb: [0.4, 0.3, 0.3], glue: 0.3, width: 1, mono: true, clip: 0.3, target: "-9" } },
-  { id: "breakcore", pump: { bass: 0.2, chords: 0.2, strings: 0.2, release: "short" }, label: "Breakcore",
+  { id: "type2", pump: { bass: 0.2, chords: 0.2, strings: 0.2, release: "short" }, label: "Mastering type 2",
     eq: { drums: "crisp", bass: "reese", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
     m: { low: 30, bass: 0, mid: -1, treble: 2, sub: { on: false, gain: 2, freq: 50, tight: 0.5 }, mb: [0.3, 0.5, 0.6], glue: 0.5, width: 1.1, mono: true, clip: 0.5, target: "-9" } },
-  { id: "dnb", pump: { bass: 0.45, chords: 0.4, strings: 0.4, release: "short" }, label: "Drum & Bass",
+  { id: "type3", pump: { bass: 0.45, chords: 0.4, strings: 0.4, release: "short" }, label: "Mastering type 3",
     eq: { drums: "crisp", bass: "sub", chords: "room", melody: "present", strings: "lush", vocals: "clear", fx: "bright" },
     m: { low: 30, bass: 0.5, mid: 0, treble: 1, sub: { on: true, gain: 2.5, freq: 55, tight: 0.5 }, mb: [0.5, 0.4, 0.3], glue: 0.3, width: 1.2, mono: true, clip: 0.3, target: "-9" } },
-  { id: "twostep", pump: { bass: 0.35, chords: 0.3, strings: 0.3, release: "long" }, label: "Two-Step",
+  { id: "type4", pump: { bass: 0.35, chords: 0.3, strings: 0.3, release: "long" }, label: "Mastering type 4",
     eq: { drums: "punch", bass: "warm", chords: "warm", melody: "soft", strings: "lush", vocals: "clear", fx: "dark" },
     m: { low: 30, bass: 1.5, mid: 0, treble: 0, sub: { on: true, gain: 1.5, freq: 50, tight: 0.3 }, mb: [0.3, 0.25, 0.2], glue: 0.25, width: 1.1, mono: true, clip: 0.15, target: "-11" } },
 ];
