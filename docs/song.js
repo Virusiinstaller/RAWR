@@ -155,6 +155,7 @@ export async function generateSong(cfg, samples, onProgress) {
   const o = { ...defaults, ...cfg };
   if (!Array.isArray(cfg.tracks) || cfg.tracks.length === 0) throw new Error("Config has no tracks.");
   if (samples.size === 0) throw new Error("Load at least one sample first.");
+  if (!(Number(o.tempo) >= 20 && Number(o.tempo) <= 400)) throw new Error(`Tempo must be a number between 40 and 300 BPM (it is ${o.tempo}).`);
   const sr = samples.values().next().value.sampleRate;
   // Progress: one unit for each part of each track, one for each track's finishing effects,
   // and one each for the start and the final mix, so the bar moves smoothly.

@@ -485,6 +485,54 @@ function refresh(s) {
   $("generate").disabled = !SECTIONS.some((t) => files[t.id].length);
 }
 
+// ---- checks that stop a song being built from bad input ----
+const TEMPO_MIN = 40, TEMPO_MAX = 300;
+const problems = {}; // what is wrong, by where it came from ("tempo", "files")
+function showProblems() {
+  const msgs = Object.values(problems).filter(Boolean);
+  const el = $("problem");
+  el.hidden = !msgs.length;
+  el.textContent = msgs.join(" ");
+}
+function setProblem(source, msg) { problems[source] = msg || ""; showProblems(); }
+function tempoProblem() {
+  const t = Number($("tempo").value);
+  if (!$("tempo").value.trim() || !Number.isFinite(t) || t <= 0) return `Tempo is ${$("tempo").value.trim() || "empty"}: it must be a number between ${TEMPO_MIN} and ${TEMPO_MAX} BPM. Generate is off until it is fixed.`;
+  if (t < TEMPO_MIN || t > TEMPO_MAX) return `Tempo ${t} BPM is out of range: use ${TEMPO_MIN} to ${TEMPO_MAX} BPM. Generate is off until it is fixed.`;
+  return "";
+}
+function checkTempo() {
+  const msg = tempoProblem();
+  $("tempo").setAttribute("aria-invalid", String(!!msg));
+  setProblem("tempo", msg);
+  return !msg;
+}
+// Why a decoded sample cannot be used (null when it is fine).
+function sampleProblem(buf) {
+  if (!buf || !buf.channels || !buf.channels.length) return "it has no audio";
+  const n = buf.channels[0].length;
+  if (!(buf.sampleRate >= 8000 && buf.sampleRate <= 384000)) return "its sample rate is not valid";
+  if (n < Math.round(buf.sampleRate * 0.01)) return "it is empty or far too short";
+  let peak = 0;
+  for (const c of buf.channels) {
+    if (c.length !== n) return "its channels are different lengths";
+    for (let i = 0; i < c.length; i++) {
+      const v = c[i];
+      if (!Number.isFinite(v)) return "it contains invalid audio data";
+      const a = v < 0 ? -v : v;
+      if (a > peak) peak = a;
+    }
+  }
+  if (peak === 0) return "it is completely silent";
+  return null;
+}
+// Every loaded sample, checked again just before a song is built.
+function badSamples() {
+  const out = [];
+  for (const [key, buf] of samples) { const why = sampleProblem(buf); if (why) out.push(`${key.split("/").slice(1).join("/")} (${why})`); }
+  return out;
+}
+
 async function addFiles(s, list, input) {
   if (!list.length) return;
   status("Decoding…");
@@ -496,6 +544,8 @@ async function addFiles(s, list, input) {
         sampleRate: d.sampleRate,
         channels: Array.from({ length: Math.min(2, d.numberOfChannels) }, (_, i) => d.getChannelData(i).slice()),
       };
+      const why = sampleProblem(buf);
+      if (why) { failed.push(`${f.name} (${why})`); continue; } // a damaged file never reaches the song
       const found = detectBars(buf, f.name); // null when it cannot tell
       buf.detectedBars = found ? found.bars : undefined;
       buf.detected = found;
@@ -507,12 +557,13 @@ async function addFiles(s, list, input) {
       if (!files[s.id].includes(f.name)) files[s.id].push(f.name);
     } catch (err) {
       console.error(err);
-      failed.push(f.name);
+      failed.push(`${f.name} (could not be decoded: it may be damaged or not a supported audio file)`);
     }
   }
   input.value = "";
   refresh(s);
-  status(failed.length ? `Could not read: ${failed.join(", ")}` : "Samples ready. Press Generate.");
+  setProblem("files", failed.length ? `${failed.length === 1 ? "A file was" : failed.length + " files were"} not added to ${s.label}: ${failed.join("; ")}. Replace ${failed.length === 1 ? "it" : "them"} with a good copy.` : "");
+  status(failed.length ? "Some files were rejected. See the red message." : "Samples ready. Press Generate.");
 }
 
 // ---- generate / play / download ----
@@ -999,8 +1050,17 @@ function applySurprise(seed) {
   renderPartLengths();
 }
 
+$("tempo").addEventListener("input", checkTempo);
 $("generate").addEventListener("click", () => {
   if ($("generate").dataset.busy) return; // already building a song
+  if (!checkTempo()) { $("tempo").scrollIntoView({ block: "center" }); $("tempo").focus(); status("Generate stopped: fix the tempo."); return; }
+  const bad = badSamples();
+  if (bad.length) {
+    setProblem("files", `Generate stopped: a loaded file is damaged: ${bad.join("; ")}. Remove it and load a good copy.`);
+    status("Generate stopped: a loaded file is damaged.");
+    return;
+  }
+  setProblem("files", "");
   $("generate").dataset.busy = "1";
   $("generate").disabled = true;
   stop();
