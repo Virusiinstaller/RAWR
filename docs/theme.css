@@ -184,3 +184,8 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 
 /* feel selects under the part lengths */
 .partlens select{width:100%;margin-top:2px;padding:8px 2px;min-height:44px;text-align:center;font-size:.7rem}
+
+/* a problem that stops Generate (bad tempo, damaged file) */
+.problem{margin:8px 0;padding:10px 12px;border:1px solid #E8505C;border-left-width:4px;border-radius:10px;background:rgba(232,80,92,.12);color:#F2F2F2;font-size:.9rem;line-height:1.35}
+.problem[hidden]{display:none}
+#tempo[aria-invalid="true"]{outline:2px solid #E8505C}
