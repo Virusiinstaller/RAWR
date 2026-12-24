@@ -192,3 +192,8 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 
 /* structure boxes: a brief red flash when a character is refused */
 input[aria-invalid="true"]{outline:2px solid #E8505C}
+
+/* notches, camera cut-outs and gesture bars: keep content inside the safe area (zero on most screens) */
+main{padding-top:calc(24px + env(safe-area-inset-top));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.buttons{margin-left:calc(-1 * max(16px,env(safe-area-inset-left)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right)));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+select{text-overflow:ellipsis}
