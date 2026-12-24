@@ -21,6 +21,19 @@ npx cap add android
 npx capacitor-assets generate --android --iconBackgroundColor '#181818' --splashBackgroundColor '#181818'
 npx cap sync android
 
+# 2b. changing the phone's text size (or display size, dark mode, language) must not restart the app,
+#     because a restart reloads the page and clears every sample and setting. Tell Android that the
+#     app handles these changes itself.
+MANIFEST=android/app/src/main/AndroidManifest.xml
+NEED="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation|locale|layoutDirection|density|fontScale|fontWeightAdjustment"
+if grep -q 'android:configChanges="' "$MANIFEST"; then
+  sed -i -E "s#android:configChanges=\"[^\"]*\"#android:configChanges=\"${NEED}\"#" "$MANIFEST"
+else
+  sed -i -E "0,/<activity/s#<activity#<activity android:configChanges=\"${NEED}\"#" "$MANIFEST"
+fi
+grep -q 'fontScale' "$MANIFEST" || { echo "Could not set configChanges in the manifest" >&2; exit 1; }
+grep -o 'android:configChanges="[^"]*"' "$MANIFEST"
+
 # 3. version numbers, and the newest Android version Google Play asks for (API 36)
 APP=android/app/build.gradle
 sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/; s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" "$APP"
